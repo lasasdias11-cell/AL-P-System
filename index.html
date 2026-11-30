@@ -65,7 +65,23 @@
     </div>
   </div>
 
-  <section id="loginScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 theme-bg-app overflow-y-auto">
+  <section   <script>
+    setTimeout(function () {
+      var gate = document.getElementById('authGateScreen');
+      if (gate && !gate.classList.contains('hidden')) {
+        gate.classList.add('hidden');
+        var login = document.getElementById('loginScreen');
+        if (login) login.classList.remove('hidden');
+        var alert = document.getElementById('loginAlert');
+        if (alert) {
+          alert.textContent = 'Session check timed out. Check your internet connection and try signing in.';
+          alert.classList.remove('hidden');
+        }
+      }
+    }, 6000);
+  </script>
+
+id="loginScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 theme-bg-app overflow-y-auto">
     <div class="w-[90%] max-w-[420px] p-6 sm:p-8 rounded-2xl theme-bg-surface theme-border border theme-shadow relative my-auto">
 
       <div class="text-center mb-6">
