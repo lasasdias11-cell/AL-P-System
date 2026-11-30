@@ -990,7 +990,7 @@
               </div>
             </div>
 
-            <div class="log-paired-card border theme-border">
+            <div id="totalProfitCard" class="log-paired-card border theme-border cursor-pointer hover:theme-bg-elevated transition" role="button" tabindex="0" aria-label="Deduct expense from total profit">
               <div class="log-paired-top">
                 <div class="flex items-center justify-between mb-1">
                   <span class="text-xs font-bold uppercase tracking-wider theme-text-muted font-rounded">Total Profit</span>
@@ -1164,6 +1164,7 @@
               <div class="p-4 sm:p-5 rounded-xl theme-bg-subtle border theme-border space-y-2">
                 <h3 class="font-bold theme-text-main">Account actions</h3>
                 <div class="flex flex-wrap gap-2">
+                  <button type="button" id="aboutAppBtn" class="min-h-11 px-3 py-2 rounded-xl text-sm font-semibold border theme-border hover:theme-bg-elevated">About App</button>
                   <button type="button" id="profileResetPasswordBtn" class="min-h-11 px-3 py-2 rounded-xl text-sm font-semibold border theme-border hover:theme-bg-elevated">Send Password Reset</button>
                   <button type="button" id="profileSecurityBtn" class="min-h-11 px-3 py-2 rounded-xl text-sm font-semibold border theme-border hover:theme-bg-elevated">Change Password</button>
                   <button type="button" id="profileResetLayoutBtn" class="min-h-11 px-3 py-2 rounded-xl text-sm font-semibold border theme-border hover:theme-bg-elevated">Reset Dashboard Layout</button>
@@ -1206,6 +1207,19 @@
       </section>
 
     </main>
+
+    <footer class="app-footer mt-8 mb-20 xl:mb-6 mx-3 sm:mx-6">
+      <div class="app-footer-inner flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 rounded-2xl">
+        <div class="flex items-center gap-2">
+          <img src="./images/logo.png" alt="" class="footer-logo" data-theme-logo>
+          <span class="text-xs font-bold theme-text-main font-rounded">AL Communication — Payagala, Kalutara</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="text-[10px] px-2 py-0.5 rounded-full theme-bg-subtle border theme-border theme-text-dim font-mono">v6.1 · Cloud Live</span>
+          <span class="text-[10px] theme-text-dim font-rounded">© 2026 AL Communication. Crafted by Lasas Dias.</span>
+        </div>
+      </div>
+    </footer>
 
     <nav class="xl:hidden fixed bottom-0 left-0 right-0 z-40 theme-header border-t theme-border px-2 py-1.5 flex items-center justify-around safe-bottom">
       <button type="button" data-view="dashboard" class="mobile-nav-btn active flex flex-col items-center gap-1 p-2 rounded-xl text-xs font-semibold font-rounded">
@@ -1649,6 +1663,30 @@
                 </div>
               </button>
 
+              <button type="button" data-theme-choice="clay-light" class="theme-choice-card text-left p-4 rounded-xl border theme-border hover:border-pink-400 transition relative">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-bold text-sm font-rounded">Cute Clay Light</span>
+                  <span class="text-xs px-2 py-0.5 rounded bg-pink-400/20 text-pink-700 font-mono">Clay Pastel</span>
+                </div>
+                <div class="flex gap-1.5 mt-2">
+                  <span class="w-5 h-5 rounded-full bg-[#FAF6F2] border border-[#d8cfc4]"></span>
+                  <span class="w-5 h-5 rounded-full bg-[#f6d7d0]"></span>
+                  <span class="w-5 h-5 rounded-full bg-[#cfe3d8]"></span>
+                </div>
+              </button>
+
+              <button type="button" data-theme-choice="clay-dark" class="theme-choice-card text-left p-4 rounded-xl border theme-border hover:border-indigo-400 transition relative">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-bold text-sm font-rounded">Cute Clay Dark</span>
+                  <span class="text-xs px-2 py-0.5 rounded bg-indigo-400/20 text-indigo-300 font-mono">Twilight Clay</span>
+                </div>
+                <div class="flex gap-1.5 mt-2">
+                  <span class="w-5 h-5 rounded-full bg-[#1E1B29] border border-[#3a3350]"></span>
+                  <span class="w-5 h-5 rounded-full bg-[#4a3560]"></span>
+                  <span class="w-5 h-5 rounded-full bg-[#3d5a4a]"></span>
+                </div>
+              </button>
+
             </div>
           </div>
         </div>
@@ -1866,6 +1904,48 @@
         <button type="button" id="deleteConfirmCancelBtn" class="flex-1 min-h-11 px-4 py-2.5 rounded-xl border theme-border theme-text-main font-semibold">Cancel</button>
         <button type="button" id="deleteConfirmOkBtn" class="flex-1 min-h-11 px-4 py-2.5 rounded-xl bg-red-500 text-white font-bold">Delete</button>
       </div>
+    </div>
+  </div>
+
+  <div id="expenseModal" class="hidden fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="expenseModalTitle">
+    <div class="modal-content w-full max-w-md rounded-t-2xl sm:rounded-2xl theme-bg-surface theme-border border theme-shadow p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="expenseModalTitle" class="text-base font-bold theme-text-main font-rounded">Deduct Expense from Total Profit</h3>
+          <p class="text-[11px] theme-text-dim">Reduces Total Profit only — today's sales profit is unaffected.</p>
+        </div>
+        <button type="button" id="expenseModalCloseBtn" class="min-h-9 min-w-9 rounded-lg text-theme-text-dim hover:theme-text-main hover:theme-bg-elevated transition text-lg leading-none" aria-label="Close">&#10005;</button>
+      </div>
+      <form id="expenseForm" class="space-y-3">
+        <label class="block text-xs font-semibold theme-text-muted">
+          Expense Reason / Title *
+          <input type="text" id="expenseTitle" required maxlength="80" placeholder="e.g. Shop Electricity, Transport, Packaging" class="form-input mt-1 text-sm">
+        </label>
+        <label class="block text-xs font-semibold theme-text-muted">
+          Amount (Rs.) *
+          <input type="number" id="expenseAmount" required min="0.01" step="0.01" placeholder="0.00" class="form-input mt-1 text-sm font-mono">
+        </label>
+        <label class="block text-xs font-semibold theme-text-muted">
+          Note (optional)
+          <input type="text" id="expenseNote" maxlength="120" placeholder="Short note" class="form-input mt-1 text-sm">
+        </label>
+        <div class="flex gap-3 pt-1">
+          <button type="button" id="expenseCancelBtn" class="flex-1 min-h-11 px-4 py-2.5 rounded-xl border theme-border theme-text-main font-semibold">Cancel</button>
+          <button type="submit" id="expenseSaveBtn" class="flex-1 min-h-11 px-4 py-2.5 rounded-xl bg-red-500/90 hover:bg-red-500 text-white font-bold">Deduct Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="aboutAppModal" class="hidden fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aboutAppTitle">
+    <div class="liquid-glass-box modal-content w-full max-w-md rounded-[32px] p-6 sm:p-8 text-center space-y-4">
+      <div class="liquid-shimmer"></div>
+      <button type="button" id="aboutAppCloseBtn" class="absolute top-4 right-4 min-h-10 min-w-10 rounded-2xl theme-bg-subtle border theme-border theme-text-dim hover:theme-text-main transition text-lg leading-none" aria-label="Close">&#10005;</button>
+      <img src="./images/logo.png" alt="AL Communication" class="about-logo mx-auto" data-theme-logo>
+      <h3 id="aboutAppTitle" class="text-lg font-extrabold theme-text-main font-rounded">AL Communication</h3>
+      <p class="text-xs theme-text-muted leading-relaxed">Store &amp; Reload Management System — streamline daily stationery POS sales, multi-network mobile reloads (Dialog, Mobitel, Airtel, Hutch), inventory tracking, and real-time profit analytics.</p>
+      <div class="about-badge">Developed &amp; designed by <strong>Lasas Dias</strong> — Payagala, Kalutara, Sri Lanka</div>
+      <div class="about-badge about-badge-sub">Powered by Google Antigravity &amp; Gemini · Devin AI · Firebase / Firestore · Android Studio</div>
     </div>
   </div>
 

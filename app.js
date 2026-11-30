@@ -71,6 +71,7 @@ const APP_STATE = {
   todayReloadTransactions: [],
   masterStationeryRecords: [],
   masterReloadRecords: [],
+  expenses: [],
   commissionRates: {
     AIRTEL: 6.80,
     DIALOG: 3.80,
@@ -382,7 +383,7 @@ export function showToast(message, type = 'info') {
 }
 
 export function applyTheme(themeName) {
-  const allowed = ['modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber'];
+  const allowed = ['modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber', 'clay-light', 'clay-dark'];
   if (!allowed.includes(themeName)) themeName = 'modern-slate';
 
   APP_STATE.activeTheme = themeName;
@@ -395,10 +396,10 @@ export function applyTheme(themeName) {
     document.body.classList.remove('light-theme');
   }
 
-  const isLightTheme = themeName === 'emerald-store';
+  const isLightTheme = themeName === 'emerald-store' || themeName === 'clay-light';
   const logoFile = isLightTheme ? 'logo-b.png' : 'logo.png';
   const logoSrc = `./images/${logoFile}`;
-  document.querySelectorAll('img[src*="logo.png"], img[src*="logo-b.png"], img.brand-logo-img').forEach(img => {
+  document.querySelectorAll('img[src*="logo.png"], img[src*="logo-b.png"], img.brand-logo-img, img[data-theme-logo]').forEach(img => {
     const currentSrc = img.getAttribute('src') || '';
     if (!currentSrc.endsWith(logoFile)) {
       img.setAttribute('src', logoSrc);
@@ -1212,6 +1213,61 @@ export function updateMasterLogsPairedCards() {
   applyMasterLogFilters();
 }
 
+function initExpenseModal() {
+  const card = document.getElementById('totalProfitCard');
+  const modal = document.getElementById('expenseModal');
+  const form = document.getElementById('expenseForm');
+  const closeBtn = document.getElementById('expenseModalCloseBtn');
+  const cancelBtn = document.getElementById('expenseCancelBtn');
+  if (!card || !modal || !form) return;
+
+  const openModal = () => modal.classList.remove('hidden');
+  const closeModal = () => { modal.classList.add('hidden'); form.reset(); };
+
+  card.addEventListener('click', openModal);
+  card.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openModal(); } });
+  closeBtn?.addEventListener('click', closeModal);
+  cancelBtn?.addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const title = document.getElementById('expenseTitle')?.value.trim();
+    const amount = roundCurrency(document.getElementById('expenseAmount')?.value);
+    const note = document.getElementById('expenseNote')?.value.trim() || '';
+    if (!title) { showToast('Please enter an expense reason.', 'error'); return; }
+    if (!Number.isFinite(amount) || amount <= 0) { showToast('Amount must be greater than zero.', 'error'); return; }
+    try {
+      await addDoc(collection(db, 'expenses'), {
+        title,
+        amount,
+        note,
+        date: getTodayDateString(),
+        time: getCurrentTimeString(),
+        createdBy: auth.currentUser.uid,
+        timestamp: serverTimestamp()
+      });
+      showToast(`Expense of ${formatLKR(amount)} deducted from Total Profit`, 'success');
+      closeModal();
+    } catch (err) {
+      showToast(`Failed to save expense: ${err.message}`, 'error');
+    }
+  });
+}
+
+function initAboutAppModal() {
+  const btn = document.getElementById('aboutAppBtn');
+  const modal = document.getElementById('aboutAppModal');
+  const closeBtn = document.getElementById('aboutAppCloseBtn');
+  if (!btn || !modal) return;
+  const openModal = () => modal.classList.remove('hidden');
+  const closeModal = () => modal.classList.add('hidden');
+  btn.addEventListener('click', openModal);
+  closeBtn?.addEventListener('click', closeModal);
+  modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });
+}
+
 function initMasterLogs() {
   const specificDateInput = document.getElementById('logSpecificDate');
   const toggleMoreFiltersBtn = document.getElementById('toggleMoreFiltersBtn');
@@ -1417,7 +1473,18 @@ export function applyMasterLogFilters() {
     filteredReloadComm += Number(r.commissionAmount || 0);
   });
 
-  const filteredTotalProfit = roundCurrency(filteredStatProfit + filteredReloadComm);
+  const filteredExpenses = APP_STATE.expenses.filter(e => {
+    const d = e.date || '';
+    if (!isAllTime) {
+      if (fromDate && d < fromDate) return false;
+      if (toDate && d > toDate) return false;
+    }
+    if (!q) return true;
+    return (e.title || '').toLowerCase().includes(q) || String(e.amount).includes(q);
+  });
+  const filteredExpenseTotal = filteredExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+
+  const filteredTotalProfit = roundCurrency(filteredStatProfit + filteredReloadComm - filteredExpenseTotal);
 
   const elLogReloadVol = document.getElementById('logPairedReloadVol');
   const elLogReloadComm = document.getElementById('logPairedReloadComm');
@@ -1502,6 +1569,22 @@ export function applyMasterLogFilters() {
     });
   }
 
+  if (APP_STATE.logTab === 'all') {
+    filteredExpenses.forEach(e => {
+      displayRows.push({
+        type: 'EXPENSE',
+        date: e.date || '',
+        time: e.time || '',
+        title: e.title || 'Expense',
+        code: 'EXP',
+        ref: e.note || 'Profit deduction',
+        amount: -Number(e.amount || 0),
+        profit: -Number(e.amount || 0),
+        raw: e
+      });
+    });
+  }
+
   displayRows.sort((a, b) => (b.date + ' ' + b.time).localeCompare(a.date + ' ' + a.time));
 
   renderMasterLogsTable(displayRows);
@@ -1529,6 +1612,8 @@ function renderMasterLogsTable(rows) {
     let typeBadge = '';
     if (item.type === 'RELOAD') {
       typeBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold border ${item.code === 'DIALOG' ? 'text-orange-400 border-orange-500/30' : item.code === 'MOBITEL' ? 'text-blue-400 border-blue-500/30' : item.code === 'AIRTEL' ? 'text-red-400 border-red-500/30' : 'text-amber-300 border-amber-500/30'}">${escapeHTML(item.code)}</span>`;
+    } else if (item.type === 'EXPENSE') {
+      typeBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/10 text-red-400 border border-red-500/20">Expense</span>`;
     } else if (item.type === 'SERVICE') {
       typeBadge = `<span class="badge-service-bill px-2 py-0.5 rounded text-[10px] font-bold">Service / Bill</span>`;
     } else {
@@ -1556,7 +1641,7 @@ function renderMasterLogsTable(rows) {
       <td data-label="Amount" class="py-2.5 px-3 text-right font-mono font-bold text-xs theme-text-main currency-lkr">
         ${formatLKR(item.amount)}
       </td>
-      <td data-label="Profit" class="py-2.5 px-3 text-right font-mono font-bold text-xs ${item.type === 'RELOAD' ? 'text-emerald-400' : 'text-sky-400'} currency-lkr">
+      <td data-label="Profit" class="py-2.5 px-3 text-right font-mono font-bold text-xs ${item.type === 'RELOAD' ? 'text-emerald-400' : item.type === 'EXPENSE' ? 'text-red-400' : 'text-sky-400'} currency-lkr">
         ${formatSignedLKR(item.profit)}
       </td>
       <td data-label="Action" class="py-2.5 px-3 text-center">
@@ -1571,7 +1656,12 @@ function renderMasterLogsTable(rows) {
       deleteBtn.addEventListener('click', async () => {
         if (!(await showDeleteConfirm(`Delete transaction for "${item.title}" (${formatLKR(item.amount)})?`))) return;
         try {
-          const restored = await removeTransaction(item.type, item.raw);
+          let restored = false;
+          if (item.type === 'EXPENSE' && item.raw?.id) {
+            await deleteDoc(doc(db, 'expenses', item.raw.id));
+          } else {
+            restored = await removeTransaction(item.type, item.raw);
+          }
           showToast(restored
             ? 'Transaction deleted, stock restored'
             : 'Transaction deleted', 'success');
@@ -4568,6 +4658,13 @@ document.addEventListener('DOMContentLoaded', () => {
   initStationeryPOS();
   initMobileReloads();
   initStockInventory();
+  watch(collection(db, 'expenses'), (snap) => {
+    APP_STATE.expenses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    applyMasterLogFilters();
+    updateDashboardMetrics();
+  });
+  initExpenseModal();
+  initAboutAppModal();
   initMasterLogs();
   initSettingsCatalog();
   initSettingsPanels();
