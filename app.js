@@ -4171,7 +4171,7 @@ function initAuthentication() {
       }
       logDebug('Auth gate timeout - showing login screen', 'WARN');
     }
-  }, 15000);
+  }, 8000);
 
   authPersistenceReady.then(() => onAuthStateChanged(auth, (user) => {
     if (gateScreen) gateScreen.classList.add('hidden');
