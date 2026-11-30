@@ -4160,6 +4160,19 @@ function initAuthentication() {
     });
   }
 
+  setTimeout(() => {
+    if (gateScreen && !gateScreen.classList.contains('hidden')) {
+      gateScreen.classList.add('hidden');
+      if (loginScreen) loginScreen.classList.remove('hidden');
+      const gateAlert = document.getElementById('loginAlert');
+      if (gateAlert) {
+        gateAlert.textContent = 'Session check timed out. Check your internet connection and try signing in.';
+        gateAlert.classList.remove('hidden');
+      }
+      logDebug('Auth gate timeout - showing login screen', 'WARN');
+    }
+  }, 15000);
+
   authPersistenceReady.then(() => onAuthStateChanged(auth, (user) => {
     if (gateScreen) gateScreen.classList.add('hidden');
 
