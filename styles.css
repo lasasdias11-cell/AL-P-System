@@ -2275,7 +2275,7 @@ body.light-theme .settings-tab-btn.active {
 
 @media (max-width: 768px) {
   .app-footer {
-    padding-bottom: calc(5rem + var(--sab));
+    padding-bottom: calc(100px + var(--sab));
   }
 
   .app-footer-inner {
