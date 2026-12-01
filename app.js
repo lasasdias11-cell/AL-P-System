@@ -401,6 +401,69 @@ export function showToast(message, type = 'info') {
   }, 3500);
 }
 
+function initPerformanceDetection() {
+  if (navigator.hardwareConcurrency <= 4) {
+    document.body.classList.add('low-performance');
+  }
+
+  let frameCount = 0;
+  let sampleStart;
+  const sampleFrame = (timestamp) => {
+    if (document.visibilityState === 'hidden') {
+      frameCount = 0;
+      sampleStart = undefined;
+      requestAnimationFrame(sampleFrame);
+      return;
+    }
+
+    if (sampleStart === undefined) sampleStart = timestamp;
+    frameCount += 1;
+    const elapsed = timestamp - sampleStart;
+    if (elapsed >= 1000) {
+      if ((frameCount - 1) * 1000 / elapsed < 30) {
+        document.body.classList.add('low-performance');
+      }
+      frameCount = 0;
+      sampleStart = timestamp;
+    }
+    requestAnimationFrame(sampleFrame);
+  };
+
+  requestAnimationFrame(sampleFrame);
+}
+
+function initWebBackNavigation() {
+  const addBackHistoryEntry = () => {
+    window.history.pushState({ appBackNavigation: true }, '', window.location.href);
+  };
+
+  addBackHistoryEntry();
+  window.addEventListener('popstate', () => {
+    const openModals = [...document.querySelectorAll('.modal-backdrop:not(.hidden), #settingsModal:not(.hidden)')]
+      .filter(modal => getComputedStyle(modal).display !== 'none')
+      .sort((a, b) => Number(getComputedStyle(b).zIndex) - Number(getComputedStyle(a).zIndex));
+    const openModal = openModals[0];
+
+    if (openModal) {
+      const cancelButton = openModal.querySelector(
+        '[data-modal-close], [id*="Close"], [id*="Cancel"], [id*="cancel"]'
+      );
+      if (cancelButton) {
+        cancelButton.click();
+      } else {
+        openModal.classList.add('hidden');
+        openModal.setAttribute('aria-hidden', 'true');
+      }
+    } else if (APP_STATE.activeView !== 'dashboard') {
+      switchView('dashboard');
+    } else if (!document.getElementById('appShell')?.classList.contains('hidden')) {
+      showToast('Press back again to exit', 'info');
+    }
+
+    addBackHistoryEntry();
+  });
+}
+
 export function applyTheme(themeName) {
   const allowed = ['modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber', 'clay-light', 'clay-dark'];
   if (!allowed.includes(themeName)) themeName = 'modern-slate';
@@ -4919,6 +4982,8 @@ function initPullToRefresh() {
 function initApp() {
   logDebug('AL Communication System Initializing (V6.1 High-Contrast Modern Default UI)...', 'INFO');
 
+  initPerformanceDetection();
+  initWebBackNavigation();
   initPullToRefresh();
   initThemeSystem();
   startLiveClock();

@@ -16,6 +16,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
 import {
   getFirestore,
+  enableIndexedDbPersistence,
   collection,
   doc,
   addDoc,
@@ -54,6 +55,21 @@ export let authPersistenceReady = Promise.resolve(false);
 
 const AUTH_PERSISTENCE_TIMEOUT_MS = 5000;
 const MEMORY_PERSISTENCE_TIMEOUT_MS = 2000;
+
+async function enableOfflinePersistence(database) {
+  try {
+    await enableIndexedDbPersistence(database);
+    console.info("[Firestore] Offline persistence enabled.");
+  } catch (error) {
+    if (error.code === "failed-precondition") {
+      console.warn("[Firestore] Offline persistence is unavailable because another tab already owns the persistence lease.", error);
+    } else if (error.code === "unimplemented") {
+      console.warn("[Firestore] Offline persistence is not supported in this browser.", error);
+    } else {
+      console.error("[Firestore] Offline persistence setup failed:", error);
+    }
+  }
+}
 
 try {
   if (!getApps().length) {
@@ -99,6 +115,7 @@ try {
     });
 
   db = getFirestore(app);
+  void enableOfflinePersistence(db);
   isFirebaseInitialized = true;
 } catch (error) {
   console.error("[Firebase Init Error]:", error);
