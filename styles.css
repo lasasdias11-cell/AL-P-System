@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
-
 @property --gradient-angle {
   syntax: "<angle>";
   inherits: false;
@@ -999,6 +997,45 @@ header.search-active .search-expand-box {
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px var(--accent-light);
   background-color: var(--bg-surface);
+}
+
+#loginScreen #loginEmail,
+#loginScreen #loginPassword {
+  background-color: var(--bg-surface-subtle) !important;
+  color: var(--text-main) !important;
+}
+
+#loginScreen #loginEmail:focus,
+#loginScreen #loginPassword:focus {
+  background-color: var(--bg-surface) !important;
+}
+
+#loginScreen .form-input:-webkit-autofill,
+#loginScreen .form-input:-webkit-autofill:hover,
+#loginScreen .form-input:-webkit-autofill:focus,
+#loginScreen .form-input:autofill {
+  background-color: var(--bg-surface-subtle) !important;
+  color: var(--text-main) !important;
+  box-shadow: 0 0 0 1000px var(--bg-surface-subtle) inset;
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-surface-subtle) inset;
+  -webkit-text-fill-color: var(--text-main) !important;
+  caret-color: var(--text-main);
+}
+
+#loginScreen .form-input:-webkit-autofill:focus,
+#loginScreen .form-input:autofill:focus {
+  box-shadow: 0 0 0 1000px var(--bg-surface) inset, 0 0 0 3px var(--accent-light);
+  -webkit-box-shadow: 0 0 0 1000px var(--bg-surface) inset, 0 0 0 3px var(--accent-light);
+}
+
+#loginScreen #togglePasswordBtn {
+  color: var(--text-dim);
+  background: transparent;
+  border: 0;
+}
+
+#loginScreen #togglePasswordBtn:hover {
+  color: var(--text-main);
 }
 
 .form-select {

@@ -11,7 +11,8 @@ import {
   reauthenticateWithCredential,
   EmailAuthProvider,
   setPersistence,
-  browserLocalPersistence
+  browserLocalPersistence,
+  inMemoryPersistence
 } from "https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js";
 import {
   getFirestore,
@@ -51,6 +52,9 @@ let isFirebaseInitialized = false;
 let initError = null;
 export let authPersistenceReady = Promise.resolve(false);
 
+const AUTH_PERSISTENCE_TIMEOUT_MS = 5000;
+const MEMORY_PERSISTENCE_TIMEOUT_MS = 2000;
+
 try {
   if (!getApps().length) {
     app = initializeApp(firebaseConfig);
@@ -59,14 +63,39 @@ try {
   }
   auth = getAuth(app);
 
-  authPersistenceReady = setPersistence(auth, browserLocalPersistence)
+  let persistenceTimeoutId;
+  const localPersistencePromise = setPersistence(auth, browserLocalPersistence);
+  const persistenceTimeoutPromise = new Promise((_, reject) => {
+    persistenceTimeoutId = setTimeout(() => {
+      reject(new Error(`Local auth persistence timed out after ${AUTH_PERSISTENCE_TIMEOUT_MS}ms.`));
+    }, AUTH_PERSISTENCE_TIMEOUT_MS);
+  });
+
+  authPersistenceReady = Promise.race([localPersistencePromise, persistenceTimeoutPromise])
     .then(() => {
       console.log("[Firebase Auth] Local persistence successfully active.");
       return true;
     })
-    .catch((persErr) => {
-      console.error("[Firebase Auth] Persistence setup error:", persErr.message);
+    .catch(async (persErr) => {
+      console.error("[Firebase Auth] Local persistence setup failed:", persErr);
+      try {
+        let fallbackTimeoutId;
+        const fallbackPromise = setPersistence(auth, inMemoryPersistence);
+        const fallbackTimeoutPromise = new Promise((_, reject) => {
+          fallbackTimeoutId = setTimeout(() => {
+            reject(new Error(`In-memory auth persistence timed out after ${MEMORY_PERSISTENCE_TIMEOUT_MS}ms.`));
+          }, MEMORY_PERSISTENCE_TIMEOUT_MS);
+        });
+        await Promise.race([fallbackPromise, fallbackTimeoutPromise])
+          .finally(() => clearTimeout(fallbackTimeoutId));
+        console.warn("[Firebase Auth] Falling back to in-memory persistence.");
+      } catch (fallbackError) {
+        console.error("[Firebase Auth] In-memory persistence setup failed:", fallbackError);
+      }
       return false;
+    })
+    .finally(() => {
+      clearTimeout(persistenceTimeoutId);
     });
 
   db = getFirestore(app);
@@ -101,6 +130,7 @@ export {
   EmailAuthProvider,
   setPersistence,
   browserLocalPersistence,
+  inMemoryPersistence,
 
   collection,
   doc,

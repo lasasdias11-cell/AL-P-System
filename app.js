@@ -4022,7 +4022,9 @@ function friendlyAuthError(error) {
     'auth/wrong-password': 'The email or password is incorrect.',
     'auth/user-not-found': 'The email or password is incorrect.',
     'auth/user-disabled': 'This account has been disabled. Contact the administrator.',
-    'auth/network-request-failed': 'Network error. Check your connection and try again.',
+    'auth/network-request-failed': navigator.onLine === false
+      ? 'Network request failed. Check your connection.'
+      : 'Network blocked. Please disable adblockers or tracking protection.',
     'auth/too-many-requests': 'Too many attempts. Wait a little before trying again.'
   };
   return messages[error?.code] || error?.message || 'Authentication could not be completed.';
@@ -4188,56 +4190,67 @@ function initAuthentication() {
     }
   }, 8000);
 
-  authPersistenceReady.then(() => onAuthStateChanged(auth, (user) => {
-    if (gateScreen) gateScreen.classList.add('hidden');
+  try {
+    onAuthStateChanged(auth, (user) => {
+      try {
+        if (gateScreen) gateScreen.classList.add('hidden');
 
-    if (user) {
-      APP_STATE.currentUser = user;
-      APP_STATE.currentRole = user.email?.toLowerCase() === ADMIN_EMAIL ? 'admin' : 'user';
-      if (loginScreen) loginScreen.classList.add('hidden');
-      if (appShell) appShell.classList.remove('hidden');
+        if (user) {
+          APP_STATE.currentUser = user;
+          APP_STATE.currentRole = user.email?.toLowerCase() === ADMIN_EMAIL ? 'admin' : 'user';
+          if (loginScreen) loginScreen.classList.add('hidden');
+          if (appShell) appShell.classList.remove('hidden');
 
-      const userBadge = document.getElementById('userEmailBadge');
-      if (userBadge) userBadge.textContent = user.email || 'Account';
-      updateProfileDisplay(user);
-      applyRolePermissions();
-
-      logDebug('Persistent session confirmed.');
-      if (cloudSyncUserId !== user.uid) {
-        stopCloudSyncListeners();
-        cloudSyncUserId = user.uid;
-        roleSyncUnsubscribe = onSnapshot(doc(db, 'users', user.uid), snapshot => {
-          if (auth.currentUser?.uid !== user.uid) return;
-          const role = user.email?.toLowerCase() === ADMIN_EMAIL
-            ? 'admin'
-            : snapshot.data()?.role === 'admin' ? 'admin' : 'user';
-          const roleChanged = APP_STATE.currentRole !== role;
-          APP_STATE.currentRole = role;
+          const userBadge = document.getElementById('userEmailBadge');
+          if (userBadge) userBadge.textContent = user.email || 'Account';
           updateProfileDisplay(user);
           applyRolePermissions();
-          if (roleChanged) initCloudSyncListeners();
-        }, error => {
-          logDebug(`Account role sync failed: ${error.message}`, 'ERROR');
-        });
-        initCloudSyncListeners();
-        void initializeUserProfile(user);
+
+          logDebug('Persistent session confirmed.');
+          if (cloudSyncUserId !== user.uid) {
+            stopCloudSyncListeners();
+            cloudSyncUserId = user.uid;
+            roleSyncUnsubscribe = onSnapshot(doc(db, 'users', user.uid), snapshot => {
+              if (auth.currentUser?.uid !== user.uid) return;
+              const role = user.email?.toLowerCase() === ADMIN_EMAIL
+                ? 'admin'
+                : snapshot.data()?.role === 'admin' ? 'admin' : 'user';
+              const roleChanged = APP_STATE.currentRole !== role;
+              APP_STATE.currentRole = role;
+              updateProfileDisplay(user);
+              applyRolePermissions();
+              if (roleChanged) initCloudSyncListeners();
+            }, error => {
+              logDebug(`Account role sync failed: ${error.message}`, 'ERROR');
+            });
+            initCloudSyncListeners();
+            void initializeUserProfile(user);
+          }
+        } else {
+          clearSignedInState();
+          stopCloudSyncListeners();
+          if (appShell) appShell.classList.add('hidden');
+          if (loginScreen) loginScreen.classList.remove('hidden');
+          logDebug('Awaiting owner authentication...');
+        }
+      } catch (callbackError) {
+        if (gateScreen) gateScreen.classList.add('hidden');
+        if (loginScreen) loginScreen.classList.remove('hidden');
+        console.error('[Firebase Auth] Auth state callback failed:', callbackError);
+        logDebug(`Authentication state callback failed: ${callbackError?.message || callbackError}`, 'ERROR');
       }
-    } else {
-      clearSignedInState();
-      stopCloudSyncListeners();
-      if (appShell) appShell.classList.add('hidden');
+    }, error => {
+      if (gateScreen) gateScreen.classList.add('hidden');
       if (loginScreen) loginScreen.classList.remove('hidden');
-      logDebug('Awaiting owner authentication...');
-    }
-  }, error => {
+      console.error('[Firebase Auth] Auth state listener failed:', error);
+      logDebug(`Authentication state listener failed: ${error?.message || error}`, 'ERROR');
+    });
+  } catch (error) {
     if (gateScreen) gateScreen.classList.add('hidden');
     if (loginScreen) loginScreen.classList.remove('hidden');
-    logDebug(`Authentication state listener failed: ${error.message}`, 'ERROR');
-  })).catch(error => {
-    if (gateScreen) gateScreen.classList.add('hidden');
-    if (loginScreen) loginScreen.classList.remove('hidden');
-    logDebug(`Authentication initialization failed: ${error.message}`, 'ERROR');
-  });
+    console.error('[Firebase Auth] Auth state listener setup failed:', error);
+    logDebug(`Authentication initialization failed: ${error?.message || error}`, 'ERROR');
+  }
 
   if (loginForm) {
     loginForm.addEventListener('submit', async (e) => {

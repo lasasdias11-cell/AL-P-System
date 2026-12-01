@@ -132,7 +132,7 @@
     } catch (err) {
       console.error('[gate-fallback-watchdog]', err);
     }
-  }, 1500);
+  }, 8000);
   setTimeout(function () {
     try {
       var gate = document.getElementById('authGateScreen');
@@ -140,7 +140,7 @@
     } catch (err) {
       console.error('[gate-fallback-timeout]', err);
     }
-  }, 3500);
+  }, 8000);
 })();
 </script>
 
