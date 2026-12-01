@@ -192,7 +192,10 @@ service cloud.firestore {
           'stockSortOrder', 'catalogSortOrder', 'updatedAt'
         ]) &&
         (!('activeTheme' in request.resource.data) ||
-          request.resource.data.activeTheme in ['modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber']) &&
+          request.resource.data.activeTheme in [
+            'modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber',
+            'clay-light', 'clay-dark'
+          ]) &&
         (!('gradientBlurEnabled' in request.resource.data) ||
           request.resource.data.gradientBlurEnabled is bool) &&
         (!('dashboardOrder' in request.resource.data) ||

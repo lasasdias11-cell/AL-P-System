@@ -250,10 +250,25 @@ export function attachRippleEffect(el) {
   el.classList.add('has-ripple');
 }
 
+let pendingTouchRipple = null;
+
+function flushPendingTouchRipple(shouldSpawn) {
+  const pending = pendingTouchRipple;
+  pendingTouchRipple = null;
+  if (!shouldSpawn || !pending || !pending.el.isConnected) return;
+  if (document.documentElement.dataset.pulling === '1') return;
+  spawnRipple(pending.el, pending);
+}
+
 document.addEventListener('pointerdown', (event) => {
+  if (document.documentElement.dataset.pulling === '1') return;
   const el = event.target instanceof Element ? event.target.closest(RIPPLE_TARGETS) : null;
   if (!el) return;
   if (!el.classList.contains('has-ripple')) attachRippleEffect(el);
+  if (event.pointerType === 'touch') {
+    pendingTouchRipple = { el, clientX: event.clientX, clientY: event.clientY };
+    return;
+  }
   spawnRipple(el, event);
 }, true);
 
@@ -394,13 +409,8 @@ export function applyTheme(themeName) {
   document.documentElement.setAttribute('data-theme', themeName);
   localStorage.setItem('al_theme_preference', themeName);
 
-  if (themeName === 'emerald-store') {
-    document.body.classList.add('light-theme');
-  } else {
-    document.body.classList.remove('light-theme');
-  }
-
-  const isLightTheme = themeName === 'emerald-store' || themeName === 'clay-light';
+  const isLightTheme = ['emerald-store', 'clay-light'].includes(themeName);
+  document.body.classList.toggle('light-theme', isLightTheme);
   const logoFile = isLightTheme ? 'logo-b.png' : 'logo.png';
   const logoSrc = `./images/${logoFile}`;
   document.querySelectorAll('img[src*="logo.png"], img[src*="logo-b.png"], img.brand-logo-img, img[data-theme-logo]').forEach(img => {
@@ -431,7 +441,7 @@ export function applyTheme(themeName) {
   const sunIcon = document.getElementById('themeToggleIconSun');
   const moonIcon = document.getElementById('themeToggleIconMoon');
   if (sunIcon && moonIcon) {
-    if (themeName === 'emerald-store') {
+    if (isLightTheme) {
       sunIcon.classList.remove('hidden');
       moonIcon.classList.add('hidden');
     } else {
@@ -668,6 +678,7 @@ function initNavigation() {
   const mainHeader = document.getElementById('mainHeader');
   if (mainHeader) {
     const handleScroll = () => {
+      if (document.getElementById('pullRefreshIndicator')?.dataset.state !== 'idle') return;
       if (window.scrollY > 10) {
         mainHeader.classList.add('header-scrolled');
       } else {
@@ -695,11 +706,9 @@ function initNavigation() {
   }
 
   const openSettingsBtn = document.getElementById('openSettingsBtn');
-  const mobileSettingsBtn = document.getElementById('mobileSettingsBtn');
   const closeSettingsBtn = document.getElementById('closeSettingsBtn');
 
   if (openSettingsBtn) openSettingsBtn.addEventListener('click', openSettingsModal);
-  if (mobileSettingsBtn) mobileSettingsBtn.addEventListener('click', openSettingsModal);
   if (closeSettingsBtn) closeSettingsBtn.addEventListener('click', closeSettingsModal);
 
   document.querySelectorAll('[data-settings-tab]').forEach(tabBtn => {
@@ -4552,6 +4561,12 @@ function initCloudSyncListeners() {
   const user = auth.currentUser;
   if (!user) return;
 
+  watch(collection(db, 'expenses'), snapshot => {
+    APP_STATE.expenses = snapshot.docs.map(expenseDoc => ({ id: expenseDoc.id, ...expenseDoc.data() }));
+    applyMasterLogFilters();
+    updateDashboardMetrics();
+  }, error => logDebug(`Expense sync notice: ${error.message}`, 'WARN'));
+
   const prefKey = dashboardPreferenceKey(user.uid);
   if (prefKey) {
     try {
@@ -4666,9 +4681,224 @@ function initCloudSyncListeners() {
   }
 }
 
-document.addEventListener('DOMContentLoaded', () => {
+async function softRefresh() {
+  switch (APP_STATE.activeView) {
+    case 'dashboard':
+      updateDashboardMetrics();
+      break;
+    case 'logs':
+      applyMasterLogFilters();
+      break;
+    case 'stock':
+      renderStockTable();
+      break;
+  }
+}
+
+function initPullToRefresh() {
+  const indicator = document.getElementById('pullRefreshIndicator');
+  if (!indicator) return;
+
+  const label = indicator.querySelector('.pr-label');
+  const modalIds = [
+    'settingsModal',
+    'expenseModal',
+    'aboutAppModal',
+    'priceSelectorModal',
+    'deleteConfirmModal',
+    'editStationeryModal',
+    'mobileMenuDrawer'
+  ];
+  const blockedControls = 'input, textarea, select, [contenteditable]';
+  const blockedGestures = '.price-tier-card, .preset-pill, [role="slider"]';
+  let state = 'idle';
+  let startX = 0;
+  let startY = 0;
+  let pull = 0;
+  let hapticFired = false;
+  let gestureAborted = true;
+  let successTimer = null;
+  let resetTimer = null;
+
+  document.documentElement.style.overscrollBehaviorY = 'contain';
+  indicator.dataset.state = 'idle';
+
+  function isBlockedTarget(target) {
+    if (!(target instanceof Element)) return true;
+    if (target.closest(`${blockedControls}, ${blockedGestures}`)) return true;
+    if (document.activeElement instanceof Element && document.activeElement.matches(blockedControls)) return true;
+    return modalIds.some(id => {
+      const modal = document.getElementById(id);
+      return modal && modal.classList.contains('hidden') === false;
+    });
+  }
+
+  function isGestureBlocked(target) {
+    return window.matchMedia('(min-width: 769px)').matches ||
+      window.scrollY > 0 ||
+      isBlockedTarget(target);
+  }
+
+  function setIndicatorState(nextState, visualPull = 0) {
+    const previousState = state;
+    state = nextState;
+    indicator.dataset.state = nextState;
+
+    const scale = 0.8 + Math.min(visualPull / 72, 1) * 0.2;
+    if (nextState === 'idle') {
+      indicator.style.transform = 'translate(-50%, -80px) scale(0.8)';
+      indicator.style.opacity = '0';
+    } else if (nextState === 'refreshing' || nextState === 'success') {
+      indicator.style.transform = 'translate(-50%, 0px) scale(1)';
+      indicator.style.opacity = '1';
+    } else if (nextState === 'done') {
+      indicator.style.transform = 'translate(-50%, -80px) scale(0.8)';
+      indicator.style.opacity = '0';
+    } else {
+      indicator.style.transform = `translate(-50%, ${visualPull}px) scale(${scale})`;
+      indicator.style.opacity = nextState === 'pulling'
+        ? String(Math.min(visualPull / 40, 1))
+        : '1';
+    }
+
+    if (label) {
+      label.textContent = ({
+        idle: '',
+        pulling: 'Pull to refresh',
+        threshold: 'Release to refresh',
+        refreshing: 'Refreshing…',
+        success: 'Updated',
+        done: ''
+      })[nextState] || '';
+    }
+
+    if (previousState === 'threshold' && nextState === 'pulling') hapticFired = false;
+    if (nextState === 'threshold' && previousState !== 'threshold' && !hapticFired) {
+      if (typeof navigator.vibrate === 'function') navigator.vibrate(8);
+      hapticFired = true;
+    }
+  }
+
+  function resetGesture() {
+    gestureAborted = true;
+    startX = 0;
+    startY = 0;
+    pull = 0;
+    hapticFired = false;
+    delete document.documentElement.dataset.pulling;
+  }
+
+  function abortGesture() {
+    flushPendingTouchRipple(false);
+    if (state === 'pulling' || state === 'threshold') setIndicatorState('idle');
+    resetGesture();
+  }
+
+  function returnToIdle() {
+    setIndicatorState('done');
+    resetTimer = window.setTimeout(() => {
+      setIndicatorState('idle');
+      resetTimer = null;
+    }, 220);
+  }
+
+  async function refresh() {
+    setIndicatorState('refreshing');
+    try {
+      const startedAt = performance.now();
+      await softRefresh();
+      const remainingSpinnerTime = 400 - (performance.now() - startedAt);
+      if (remainingSpinnerTime > 0) {
+        await new Promise(resolve => window.setTimeout(resolve, remainingSpinnerTime));
+      }
+      setIndicatorState('success');
+      successTimer = window.setTimeout(() => {
+        returnToIdle();
+        successTimer = null;
+      }, 350);
+    } catch (error) {
+      showToast(`Refresh failed: ${error?.message || String(error)}`, 'error');
+      returnToIdle();
+    }
+  }
+
+  document.addEventListener('touchstart', event => {
+    gestureAborted = true;
+    startX = 0;
+    startY = 0;
+    pull = 0;
+
+    if (event.touches.length !== 1 || state !== 'idle' || isGestureBlocked(event.target)) {
+      if (event.touches.length !== 1) flushPendingTouchRipple(false);
+      return;
+    }
+
+    startX = event.touches[0].clientX;
+    startY = event.touches[0].clientY;
+    gestureAborted = false;
+  }, { passive: true });
+
+  document.addEventListener('touchmove', event => {
+    if (gestureAborted) return;
+    const touch = event.touches[0];
+    if (!touch || event.touches.length !== 1 || isGestureBlocked(event.target)) {
+      abortGesture();
+      return;
+    }
+
+    const dx = touch.clientX - startX;
+    const dy = touch.clientY - startY;
+    if (Math.abs(dx) > Math.abs(dy)) {
+      abortGesture();
+      return;
+    }
+    if (dy <= 6 && state === 'idle') return;
+    if (dy <= 0) {
+      abortGesture();
+      return;
+    }
+
+    if (document.documentElement.dataset.pulling !== '1') {
+      document.documentElement.dataset.pulling = '1';
+    }
+    const rawPull = touch.clientY - startY;
+    pull = Math.min(rawPull > 0 ? rawPull * 0.55 : 0, 120);
+    setIndicatorState(pull >= 72 ? 'threshold' : 'pulling', pull);
+    if (event.cancelable) event.preventDefault();
+  }, { passive: false });
+
+  document.addEventListener('touchend', event => {
+    const wasPulling = document.documentElement.dataset.pulling === '1';
+    flushPendingTouchRipple(!wasPulling);
+    delete document.documentElement.dataset.pulling;
+
+    if (gestureAborted) {
+      resetGesture();
+      return;
+    }
+
+    const shouldRefresh = (state === 'pulling' || state === 'threshold') && pull >= 72;
+    if (shouldRefresh) {
+      resetGesture();
+      void refresh();
+    } else if (state === 'pulling' || state === 'threshold') {
+      setIndicatorState('idle');
+      resetGesture();
+    } else {
+      resetGesture();
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', () => {
+    flushPendingTouchRipple(false);
+    abortGesture();
+  }, { passive: true });
+}
+
+function initApp() {
   logDebug('AL Communication System Initializing (V6.1 High-Contrast Modern Default UI)...', 'INFO');
 
+  initPullToRefresh();
   initThemeSystem();
   startLiveClock();
   initNavigation();
@@ -4677,11 +4907,6 @@ document.addEventListener('DOMContentLoaded', () => {
   initStationeryPOS();
   initMobileReloads();
   initStockInventory();
-  watch(collection(db, 'expenses'), (snap) => {
-    APP_STATE.expenses = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    applyMasterLogFilters();
-    updateDashboardMetrics();
-  });
   initExpenseModal();
   initAboutAppModal();
   initMasterLogs();
@@ -4692,4 +4917,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initAuthentication();
 
   logDebug('AL Communication System v6.1 Ready.', 'SUCCESS');
-});
+  window.__appBooted = true;
+}
+
+document.addEventListener('DOMContentLoaded', initApp);

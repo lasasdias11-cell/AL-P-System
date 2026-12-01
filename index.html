@@ -38,14 +38,25 @@
     (function () {
       try {
         var savedTheme = localStorage.getItem('al_theme_preference');
-        var allowed = ['modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber'];
+        var allowed = ['modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber', 'clay-light', 'clay-dark'];
         if (allowed.indexOf(savedTheme) !== -1) {
           document.documentElement.setAttribute('data-theme', savedTheme);
-          if (savedTheme === 'emerald-store') {
+          var isLightTheme = savedTheme === 'emerald-store' || savedTheme === 'clay-light';
+          if (isLightTheme) {
             var icon = document.querySelector('link[rel="icon"]');
             if (icon) icon.setAttribute('href', 'images/logo-b.png');
+          }
+          var themeColors = {
+            'modern-slate': '#0b1120',
+            'emerald-store': '#f8fafc',
+            'sapphire-blue': '#060d1f',
+            'warm-amber': '#18120c',
+            'clay-light': '#FAF6F2',
+            'clay-dark': '#1E1B29'
+          };
+          if (themeColors[savedTheme]) {
             var meta = document.querySelector('meta[name="theme-color"]');
-            if (meta) meta.setAttribute('content', '#f8fafc');
+            if (meta) meta.setAttribute('content', themeColors[savedTheme]);
           }
         }
       } catch (e) {}
@@ -53,6 +64,24 @@
   </script>
 </head>
 <body class="theme-bg-app theme-text-main antialiased selection:bg-sky-500 selection:text-white pb-24 md:pb-6 relative overflow-x-hidden min-h-screen">
+
+  <div id="pullRefreshIndicator" aria-hidden="true">
+    <div class="pr-icon-wrap">
+      <svg class="pr-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+      <svg class="pr-spinner" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.4" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9" stroke-dasharray="42 14"></circle>
+      </svg>
+      <svg class="pr-check" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+           stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="4 12 10 18 20 6"></polyline>
+      </svg>
+    </div>
+    <span class="pr-label">Pull to refresh</span>
+  </div>
 
   <div id="authGateScreen" class="fixed inset-0 z-[70] flex flex-col items-center justify-center theme-bg-app transition-opacity duration-300">
     <div class="w-16 h-16 rounded-2xl p-1 mb-4 theme-bg-surface border theme-border flex items-center justify-center shadow-lg">
@@ -72,27 +101,46 @@
   function clearGate() {
     try {
       var gate = document.getElementById('authGateScreen');
-      if (gate && gate.style.display !== 'none') {
+      if (gate) {
         gate.style.display = 'none';
         gate.setAttribute('hidden', '');
-        gate.classList.add('hidden');
       }
       var login = document.getElementById('loginScreen');
       if (login) {
         login.style.display = 'flex';
+        login.removeAttribute('hidden');
         login.classList.remove('hidden');
       }
       var alert = document.getElementById('loginAlert');
       if (alert && !alert.textContent.trim()) {
         alert.textContent = 'Session check timed out. Check your internet connection and try signing in.';
+        alert.style.display = 'block';
         alert.classList.remove('hidden');
       }
     } catch (err) {
       console.error('[gate-fallback]', err);
     }
   }
-  setTimeout(clearGate, 1500);
-  setTimeout(clearGate, 3500);
+  function isGateVisible(gate) {
+    return gate && !gate.hidden && gate.style.display !== 'none' &&
+      window.getComputedStyle(gate).display !== 'none';
+  }
+  setTimeout(function () {
+    try {
+      var gate = document.getElementById('authGateScreen');
+      if (isGateVisible(gate) && window.__appBooted !== true) clearGate();
+    } catch (err) {
+      console.error('[gate-fallback-watchdog]', err);
+    }
+  }, 1500);
+  setTimeout(function () {
+    try {
+      var gate = document.getElementById('authGateScreen');
+      if (isGateVisible(gate)) clearGate();
+    } catch (err) {
+      console.error('[gate-fallback-timeout]', err);
+    }
+  }, 3500);
 })();
 </script>
 
@@ -1277,10 +1325,6 @@
         <svg class="icon-svg-sm" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
         <span>Profile</span>
       </button>
-      <button type="button" id="mobileSettingsBtn" class="flex flex-col items-center gap-1 p-2 rounded-xl text-xs font-semibold theme-text-muted font-rounded">
-        <svg class="icon-svg-sm" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-        <span>Settings</span>
-      </button>
     </nav>
 
   </div>
@@ -1985,7 +2029,8 @@
   <script>
     (function () {
       try {
-        if (document.documentElement.getAttribute('data-theme') === 'emerald-store') {
+        var themeName = document.documentElement.getAttribute('data-theme');
+        if (themeName === 'emerald-store' || themeName === 'clay-light') {
           document.body.classList.add('light-theme');
           document.querySelectorAll('img[src*="logo.png"], img.brand-logo-img').forEach(function (img) {
             img.setAttribute('src', './images/logo-b.png');
