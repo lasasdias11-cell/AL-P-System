@@ -1213,7 +1213,7 @@ header.search-active .search-expand-box {
   padding-right: max(0.5rem, var(--sar));
 }
 
-@media (max-width: 1279px) {
+@media (max-width: 768px) {
   body.theme-bg-app {
     padding-bottom: calc(5.75rem + var(--sab));
   }
@@ -1319,10 +1319,6 @@ header.search-active .search-expand-box {
 }
 
 @media (min-width: 768px) and (max-width: 1279px) {
-  body.theme-bg-app {
-    padding-bottom: calc(5.75rem + var(--sab));
-  }
-
   .clock-group {
     display: none !important;
   }
@@ -2141,10 +2137,16 @@ body.light-theme .settings-tab-btn.active {
 
 /* ===== MOBILE BOTTOM NAV: equal spacing ===== */
 nav.fixed.bottom-0 {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  align-items: center;
-  justify-items: center;
+  display: none;
+}
+
+@media (max-width: 768px) {
+  nav.fixed.bottom-0 {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    align-items: center;
+    justify-items: center;
+  }
 }
 .mobile-nav-btn {
   width: 100%;
