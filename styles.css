@@ -2160,14 +2160,127 @@ nav.fixed.bottom-0 {
 }
 
 /* ===== FOOTER ===== */
-.app-footer-inner {
-  background: rgba(255,255,255,0.55);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
-  border: 1px solid rgba(15,23,42,0.10);
-  box-shadow: 0 8px 24px rgba(15,23,42,0.08), inset 0 1px 0 rgba(255,255,255,0.7);
+.app-footer {
+  margin-bottom: 1.5rem;
 }
-.footer-logo { width: 22px; height: 22px; object-fit: contain; border-radius: 6px; }
+
+.app-footer-inner {
+  --footer-link-color: #7dd3fc;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem 1rem 0.875rem;
+  border: 1px solid var(--border-color);
+  border-radius: 1.25rem;
+  background: rgba(15, 23, 42, 0.9);
+  color: var(--text-main);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+
+.app-footer-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+}
+
+.app-footer-brand-name {
+  color: var(--text-main);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.footer-logo {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 7px;
+}
+
+.app-footer-version {
+  padding: 0.2rem 0.55rem;
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  background: var(--bg-surface-subtle);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.app-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem 1.125rem;
+}
+
+.app-footer-links button {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0.35rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--footer-link-color);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+.app-footer-links button:hover,
+.app-footer-links button:focus-visible {
+  color: var(--text-main);
+  text-decoration: underline;
+}
+
+.app-footer-links button:focus-visible {
+  outline: 2px solid var(--footer-link-color);
+  outline-offset: 2px;
+  border-radius: 0.25rem;
+}
+
+.app-footer-copyright {
+  width: 100%;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+[data-theme="emerald-store"] .app-footer-inner,
+[data-theme="clay-light"] .app-footer-inner {
+  --footer-link-color: #047857;
+  background: rgba(255, 250, 245, 0.94);
+  box-shadow: 0 10px 28px rgba(45, 38, 56, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+[data-theme="clay-dark"] .app-footer-inner {
+  --footer-link-color: #d3bafa;
+  background: rgba(38, 34, 51, 0.94);
+}
+
+@media (max-width: 768px) {
+  .app-footer {
+    margin-bottom: calc(5rem + var(--sab));
+  }
+
+  .app-footer-inner {
+    gap: 0.75rem;
+    padding: 1rem 0.75rem max(0.875rem, var(--sab));
+  }
+
+  .app-footer-brand-name {
+    font-size: 0.8125rem;
+  }
+}
 
 /* ===== LIQUID GLASS ABOUT MODAL ===== */
 .liquid-glass-box {

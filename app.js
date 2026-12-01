@@ -624,6 +624,10 @@ function initNavigation() {
     }
   });
 
+  document.querySelectorAll('.app-footer-links [data-view]').forEach(btn => {
+    btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
+  });
+
   document.querySelectorAll('.mobile-menu-nav-btn[data-view]').forEach(btn => {
     btn.addEventListener('click', () => switchView(btn.getAttribute('data-view')));
   });
@@ -638,6 +642,7 @@ function initNavigation() {
   });
   document.getElementById('mobileMenuProfileBtn')?.addEventListener('click', () => switchView('profile'));
   document.getElementById('desktopSettingsNavBtn')?.addEventListener('click', openSettingsModal);
+  document.getElementById('footerSettingsBtn')?.addEventListener('click', openSettingsModal);
   document.getElementById('mobileMenuSettingsBtn')?.addEventListener('click', () => {
     menuDrawer?.classList.add('hidden');
     menuToggle?.setAttribute('aria-expanded', 'false');
@@ -1271,13 +1276,16 @@ function initExpenseModal() {
 }
 
 function initAboutAppModal() {
-  const btn = document.getElementById('aboutAppBtn');
+  const buttons = [
+    document.getElementById('aboutAppBtn'),
+    document.getElementById('footerAboutAppBtn')
+  ].filter(Boolean);
   const modal = document.getElementById('aboutAppModal');
   const closeBtn = document.getElementById('aboutAppCloseBtn');
-  if (!btn || !modal) return;
+  if (!buttons.length || !modal) return;
   const openModal = () => modal.classList.remove('hidden');
   const closeModal = () => modal.classList.add('hidden');
-  btn.addEventListener('click', openModal);
+  buttons.forEach(btn => btn.addEventListener('click', openModal));
   closeBtn?.addEventListener('click', closeModal);
   modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal(); });

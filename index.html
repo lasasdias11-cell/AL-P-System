@@ -1287,15 +1287,23 @@
 
     </main>
 
-    <footer class="app-footer mt-8 mb-20 md:mb-6 mx-3 sm:mx-6">
-      <div class="app-footer-inner flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 rounded-2xl">
-        <div class="flex items-center gap-2">
+    <footer class="app-footer mt-8 mx-3 sm:mx-6">
+      <div class="app-footer-inner">
+        <div class="app-footer-brand">
           <img src="./images/logo.png" alt="" class="footer-logo" data-theme-logo>
-          <span class="text-xs font-bold theme-text-main font-rounded">AL Communication — Payagala, Kalutara</span>
+          <span class="app-footer-brand-name">AL Communication — Payagala, Kalutara</span>
+          <span class="app-footer-version">v6.1 · Cloud Live</span>
         </div>
-        <div class="flex items-center gap-3">
-          <span class="text-[10px] px-2 py-0.5 rounded-full theme-bg-subtle border theme-border theme-text-dim font-mono">v6.1 · Cloud Live</span>
-          <span class="text-[10px] theme-text-dim font-rounded">© 2026 AL Communication. Crafted by Lasas Dias.</span>
+
+        <nav class="app-footer-links" aria-label="Footer navigation">
+          <button type="button" data-view="dashboard">Dashboard</button>
+          <button type="button" data-view="logs">Master Logs</button>
+          <button type="button" id="footerSettingsBtn">Settings</button>
+          <button type="button" id="footerAboutAppBtn">About App</button>
+        </nav>
+
+        <div class="app-footer-copyright">
+          <span>© 2026 AL Communication. Crafted by Lasas Dias.</span>
         </div>
       </div>
     </footer>
