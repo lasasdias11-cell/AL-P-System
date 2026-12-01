@@ -65,23 +65,38 @@
     </div>
   </div>
 
-  <section   <script>
-    setTimeout(function () {
+  <script id="gateFallbackScript">
+(function () {
+  if (window.__gateFallbackInstalled) return;
+  window.__gateFallbackInstalled = true;
+  function clearGate() {
+    try {
       var gate = document.getElementById('authGateScreen');
-      if (gate && !gate.classList.contains('hidden')) {
+      if (gate && gate.style.display !== 'none') {
+        gate.style.display = 'none';
+        gate.setAttribute('hidden', '');
         gate.classList.add('hidden');
-        var login = document.getElementById('loginScreen');
-        if (login) login.classList.remove('hidden');
-        var alert = document.getElementById('loginAlert');
-        if (alert) {
-          alert.textContent = 'Session check timed out. Check your internet connection and try signing in.';
-          alert.classList.remove('hidden');
-        }
       }
-    }, 6000);
-  </script>
+      var login = document.getElementById('loginScreen');
+      if (login) {
+        login.style.display = 'flex';
+        login.classList.remove('hidden');
+      }
+      var alert = document.getElementById('loginAlert');
+      if (alert && !alert.textContent.trim()) {
+        alert.textContent = 'Session check timed out. Check your internet connection and try signing in.';
+        alert.classList.remove('hidden');
+      }
+    } catch (err) {
+      console.error('[gate-fallback]', err);
+    }
+  }
+  setTimeout(clearGate, 1500);
+  setTimeout(clearGate, 3500);
+})();
+</script>
 
-id="loginScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 theme-bg-app overflow-y-auto">
+<section id="loginScreen" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 theme-bg-app overflow-y-auto">
     <div class="w-[90%] max-w-[420px] p-6 sm:p-8 rounded-2xl theme-bg-surface theme-border border theme-shadow relative my-auto">
 
       <div class="text-center mb-6">

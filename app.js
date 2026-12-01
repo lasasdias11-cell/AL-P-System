@@ -61,7 +61,11 @@ const APP_STATE = {
   currentRole: 'user',
   activeView: 'dashboard',
   previousView: 'dashboard',
-  activeTheme: localStorage.getItem('al_theme_preference') || 'modern-slate',
+  activeTheme: (() => {
+    const t = localStorage.getItem('al_theme_preference') || 'modern-slate';
+    const ok = ['modern-slate','emerald-store','sapphire-blue','warm-amber','clay-light','clay-dark'];
+    return ok.includes(t) ? t : 'modern-slate';
+  })(),
   gradientBlurEnabled: localStorage.getItem('al_gradient_blur') !== 'false',
   dashboardOrder: DEFAULT_DASHBOARD_ORDER,
   hiddenDashboardCards: [],
@@ -417,7 +421,9 @@ export function applyTheme(themeName) {
       'modern-slate': '#0b1120',
       'emerald-store': '#f8fafc',
       'sapphire-blue': '#060d1f',
-      'warm-amber': '#18120c'
+      'warm-amber': '#18120c',
+      'clay-light': '#FAF6F2',
+      'clay-dark': '#1E1B29'
     };
     themeMeta.setAttribute('content', metaColors[themeName] || '#0b1120');
   }
