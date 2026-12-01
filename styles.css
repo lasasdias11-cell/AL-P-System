@@ -2137,12 +2137,12 @@ body.light-theme .settings-tab-btn.active {
 
 /* ===== MOBILE BOTTOM NAV: equal spacing ===== */
 nav.fixed.bottom-0 {
-  display: none;
+  display: none !important;
 }
 
 @media (max-width: 768px) {
   nav.fixed.bottom-0 {
-    display: grid;
+    display: grid !important;
     grid-template-columns: repeat(6, 1fr);
     align-items: center;
     justify-items: center;
@@ -2199,7 +2199,8 @@ nav.fixed.bottom-0 {
 
 /* ===== CLAY LIGHT THEME ===== */
 [data-theme="clay-light"], body.light-theme[data-theme="clay-light"] {
-  --bg-app: #FAF6F2;
+  --bg-canvas: #FAF6F2;
+  --bg-app: var(--bg-canvas);
   --bg-surface: #fffaf5;
   --bg-surface-elevated: #f3e9e2;
   --bg-surface-subtle: #faf3ec;
@@ -2227,12 +2228,21 @@ nav.fixed.bottom-0 {
   box-shadow: 6px 6px 16px rgba(45,38,56,0.10), -4px -4px 12px rgba(255,255,255,0.95), inset 0 1px 0 rgba(255,255,255,0.8);
   backdrop-filter: none;
 }
+[data-theme="clay-light"] .dash-card,
+html[data-theme="clay-light"] body.light-theme .dash-card {
+  background: linear-gradient(135deg, #fffaf5, #f6ebe2);
+  border: 1px solid #eadfd4;
+  border-radius: 24px;
+  box-shadow: 8px 8px 20px rgba(180,150,140,.25), -6px -6px 16px rgba(255,255,255,.9);
+  backdrop-filter: none;
+}
 [data-theme="clay-light"] .nav-tab-btn.active,
 [data-theme="clay-light"] .mobile-nav-btn.active { color: #2D2638 !important; }
 
 /* ===== CLAY DARK THEME ===== */
 [data-theme="clay-dark"] {
-  --bg-app: #1E1B29;
+  --bg-canvas: #1E1B29;
+  --bg-app: var(--bg-canvas);
   --bg-surface: #262233;
   --bg-surface-elevated: #2e2940;
   --bg-surface-subtle: #241f31;
@@ -2258,6 +2268,10 @@ nav.fixed.bottom-0 {
   border-radius: 24px;
   border: 1px solid #3a3350;
   box-shadow: 6px 6px 18px rgba(0,0,0,0.4), -3px -3px 12px rgba(90,80,120,0.10), inset 0 1px 0 rgba(255,255,255,0.07);
+}
+[data-theme="clay-dark"] .dash-card {
+  border-radius: 24px;
+  box-shadow: 8px 8px 20px rgba(0,0,0,.42), -6px -6px 16px rgba(90,80,120,.16), inset 0 1px 0 rgba(255,255,255,.06);
 }
 /* color-scheme per theme */
 [data-theme="emerald-store"], body.light-theme, [data-theme="clay-light"] { color-scheme: light; }
