@@ -2286,11 +2286,39 @@ nav.fixed.bottom-0 {
 .liquid-glass-box {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(160deg, rgba(255,255,255,0.55), rgba(255,255,255,0.28));
+  background: rgba(15, 23, 42, 0.9);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255,255,255,0.65);
+  border: 1px solid rgba(255,255,255,0.16);
   box-shadow: 0 24px 60px rgba(15,23,42,0.25), inset 0 2px 4px rgba(255,255,255,0.45), inset 0 -3px 8px rgba(0,0,0,0.12);
+  color: var(--text-main);
+}
+#aboutAppModal .liquid-glass-box > :not(.liquid-shimmer) {
+  position: relative;
+  z-index: 1;
+}
+#aboutAppModal .liquid-shimmer {
+  opacity: 0.35;
+}
+.about-description {
+  color: var(--text-muted);
+}
+.about-modal-close {
+  z-index: 2;
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface-subtle);
+  color: var(--text-main);
+  cursor: pointer;
+}
+.about-modal-close:hover,
+.about-modal-close:focus-visible {
+  border-color: #ef4444;
+  background: #ef4444;
+  color: #ffffff;
+}
+.about-modal-close:focus-visible {
+  outline: 2px solid var(--text-main);
+  outline-offset: 2px;
 }
 .liquid-shimmer {
   position: absolute; inset: 0; pointer-events: none;
@@ -2304,11 +2332,45 @@ nav.fixed.bottom-0 {
 }
 .about-logo { width: 64px; height: 64px; object-fit: contain; border-radius: 18px; }
 .about-badge {
-  display: inline-block; padding: 8px 14px; border-radius: 16px;
-  background: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.6);
-  font-size: 11px; color: var(--text-main); backdrop-filter: blur(8px);
+  display: block;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255,255,255,0.14);
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-main);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
 }
-.about-badge-sub { color: var(--text-muted); }
+.about-badge strong {
+  color: var(--text-main);
+  font-weight: 800;
+}
+.about-badge-sub { color: var(--text-main); }
+
+[data-theme="emerald-store"] #aboutAppModal .liquid-glass-box,
+[data-theme="clay-light"] #aboutAppModal .liquid-glass-box {
+  background: rgba(255, 250, 245, 0.96);
+  border-color: rgba(45, 38, 56, 0.16);
+  box-shadow: 0 24px 60px rgba(45, 38, 56, 0.18), inset 0 2px 4px rgba(255,255,255,0.9), inset 0 -3px 8px rgba(45,38,56,0.06);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+}
+[data-theme="emerald-store"] #aboutAppModal .about-badge,
+[data-theme="clay-light"] #aboutAppModal .about-badge {
+  background: rgba(45, 38, 56, 0.07);
+  border-color: rgba(45, 38, 56, 0.14);
+}
+[data-theme="clay-dark"] #aboutAppModal .liquid-glass-box {
+  background: rgba(38, 34, 51, 0.96);
+  border-color: rgba(211, 186, 250, 0.2);
+  box-shadow: 0 24px 60px rgba(0,0,0,0.45), inset 0 2px 4px rgba(255,255,255,0.07), inset 0 -3px 8px rgba(0,0,0,0.22);
+}
+[data-theme="clay-dark"] #aboutAppModal .about-badge {
+  background: rgba(0, 0, 0, 0.24);
+  border-color: rgba(211, 186, 250, 0.18);
+}
 
 /* ===== CLAY LIGHT THEME ===== */
 [data-theme="clay-light"], body.light-theme[data-theme="clay-light"] {
