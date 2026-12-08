@@ -2588,3 +2588,22 @@ html[data-theme="clay-light"] body.light-theme .dash-card {
 @media (prefers-reduced-motion: reduce) {
   .liquid-shimmer { animation: none; }
 }
+
+/* ===== POS DISCOUNT BAR ===== */
+.discount-bar {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.3s ease, opacity 0.25s ease, margin-top 0.3s ease;
+  margin-top: 0;
+}
+.discount-bar > * {
+  overflow: hidden;
+  min-height: 0;
+}
+.discount-bar.discount-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 0.5rem;
+}
+.discount-bar.hidden { display: none; }

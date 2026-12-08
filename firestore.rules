@@ -53,7 +53,8 @@ service cloud.firestore {
           'date', 'time', 'createdBy', 'itemCode', 'itemName', 'inventoryId',
           'category', 'itemType', 'type', 'isServiceOrBill', 'costPrice',
           'sellingPrice', 'unitProfit', 'profit', 'quantity', 'totalAmount',
-          'priceTier', 'variantLabel', 'timestamp', 'updatedAt'
+          'priceTier', 'variantLabel', 'discountApplied', 'discountAmount',
+          'timestamp', 'updatedAt'
         ]) &&
         data.createdBy is string &&
         data.itemCode is string &&
@@ -70,6 +71,8 @@ service cloud.firestore {
         nonNegative(data.totalAmount) &&
         data.date is string &&
         (!('priceTier' in data) || data.priceTier is string) &&
+        (!('discountApplied' in data) || data.discountApplied is string) &&
+        (!('discountAmount' in data) || nonNegative(data.discountAmount)) &&
         (!('variantLabel' in data) || data.variantLabel is string) &&
         (!('time' in data) || data.time is string) &&
         (!('inventoryId' in data) || data.inventoryId is string) &&

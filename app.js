@@ -2280,6 +2280,16 @@ function selectCatalogItemForPOS(item) {
   updatePOSTotalPreview();
 }
 
+function getPOSDiscount() {
+  const input = document.getElementById('posDiscountInput');
+  const raw = (input?.value || '').trim();
+  if (!raw) return { label: '', amount: 0 };
+  const isPercent = raw.includes('%');
+  const num = Number(raw.replace('%', '').trim());
+  if (!Number.isFinite(num) || num <= 0) return { label: '', amount: 0 };
+  return { label: isPercent ? `${num}%` : formatLKR(num), raw, isPercent, num };
+}
+
 function updatePOSTotalPreview() {
   const priceInput = document.getElementById('posSellingPrice');
   const qtyInput = document.getElementById('posQuantity');
@@ -2287,10 +2297,19 @@ function updatePOSTotalPreview() {
 
   const price = Number(priceInput?.value) || 0;
   const qty = Math.max(1, parseInt(qtyInput?.value, 10) || 1);
-  const total = roundCurrency(price * qty);
+  const baseTotal = roundCurrency(price * qty);
+  const discount = getPOSDiscount();
+  const rawDiscount = discount.isPercent
+    ? roundCurrency(baseTotal * (discount.num / 100))
+    : roundCurrency(discount.num);
+  const discountAmount = Math.min(rawDiscount, baseTotal);
+  const total = roundCurrency(Math.max(0, baseTotal - discountAmount));
 
   if (totalPreview) {
     totalPreview.textContent = formatLKR(total);
+    totalPreview.title = discountAmount > 0
+      ? `Base ${formatLKR(baseTotal)} − Discount ${formatLKR(discountAmount)}`
+      : '';
   }
 }
 
@@ -2492,6 +2511,43 @@ function initStationeryPOS() {
   if (priceInput) priceInput.addEventListener('input', updatePOSTotalPreview);
   if (qtyInput) qtyInput.addEventListener('input', updatePOSTotalPreview);
 
+  const toggleDiscountBtn = document.getElementById('toggleDiscountBtn');
+  const discountInputContainer = document.getElementById('discountInputContainer');
+  const posDiscountInput = document.getElementById('posDiscountInput');
+  const toggleDiscountBtnText = document.getElementById('toggleDiscountBtnText');
+
+  if (toggleDiscountBtn && discountInputContainer) {
+    toggleDiscountBtn.addEventListener('click', () => {
+      const isOpen = discountInputContainer.classList.contains('discount-open');
+      if (isOpen) {
+        discountInputContainer.classList.add('hidden');
+        discountInputContainer.classList.remove('discount-open');
+        toggleDiscountBtn.setAttribute('aria-expanded', 'false');
+        if (toggleDiscountBtnText) toggleDiscountBtnText.textContent = 'Add Discount';
+      } else {
+        discountInputContainer.classList.remove('hidden');
+        requestAnimationFrame(() => discountInputContainer.classList.add('discount-open'));
+        toggleDiscountBtn.setAttribute('aria-expanded', 'true');
+        if (toggleDiscountBtnText) toggleDiscountBtnText.textContent = 'Remove Discount';
+        posDiscountInput?.focus();
+      }
+    });
+  }
+
+  if (posDiscountInput) {
+    posDiscountInput.addEventListener('input', () => {
+      let v = posDiscountInput.value.replace(/[^0-9.%]/g, '');
+      const pctIndex = v.indexOf('%');
+      if (pctIndex !== -1) v = v.slice(0, pctIndex + 1);
+      const dotIndex = v.indexOf('.');
+      if (dotIndex !== -1 && v.indexOf('.', dotIndex + 1) !== -1) {
+        v = v.slice(0, v.indexOf('.', dotIndex + 1)) + v.slice(v.indexOf('.', dotIndex + 1) + 1).replace(/\./g, '');
+      }
+      posDiscountInput.value = v;
+      updatePOSTotalPreview();
+    });
+  }
+
   const posSelectedTierBadge = document.getElementById('posSelectedTierBadge');
   const posChangeTierBtn = document.getElementById('posChangeTierBtn');
   const closePriceSelectorBtn = document.getElementById('closePriceSelectorBtn');
@@ -2551,7 +2607,13 @@ function initStationeryPOS() {
       const itemName = toTitleCase(rawName);
       const sellingPrice = roundCurrency(priceInput.value);
       const quantity = Math.max(1, parseInt(qtyInput.value, 10) || 1);
-      const totalAmount = roundCurrency(sellingPrice * quantity);
+      const baseTotal = roundCurrency(sellingPrice * quantity);
+      const discountInfo = getPOSDiscount();
+      const rawDiscountAmount = discountInfo.isPercent
+        ? roundCurrency(baseTotal * (discountInfo.num / 100))
+        : roundCurrency(discountInfo.num);
+      const discountAmount = Math.min(rawDiscountAmount, baseTotal);
+      const totalAmount = roundCurrency(Math.max(0, baseTotal - discountAmount));
 
       const matchedItem = APP_STATE.selectedCatalogItem;
       const isService = matchedItem && isServiceItem(matchedItem);
@@ -2566,7 +2628,7 @@ function initStationeryPOS() {
         costPrice = roundCurrency(matchedItem.costPrice || 0);
       }
       const unitProfit = isService ? sellingPrice : roundCurrency(sellingPrice - costPrice);
-      const lineProfit = roundCurrency(unitProfit * quantity);
+      const lineProfit = roundCurrency(totalAmount - costPrice * quantity);
 
       if (!itemName) {
         showToast('Please specify an item name or code', 'error');
@@ -2602,6 +2664,10 @@ function initStationeryPOS() {
         profit: lineProfit,
         quantity,
         totalAmount,
+        ...(discountAmount > 0 ? {
+          discountApplied: discountInfo.isPercent ? `${discountInfo.num}%` : discountInfo.label,
+          discountAmount
+        } : {}),
         timestamp: serverTimestamp()
       };
 
@@ -2667,6 +2733,17 @@ function initStationeryPOS() {
         if (qtyInput) qtyInput.value = '1';
         if (qtyInput) qtyInput.required = true;
         document.getElementById('posQtyContainer')?.classList.remove('hidden');
+        const discountInput = document.getElementById('posDiscountInput');
+        const discountBar = document.getElementById('discountInputContainer');
+        const discountBtnText = document.getElementById('toggleDiscountBtnText');
+        if (discountInput) discountInput.value = '';
+        if (discountBar) {
+          discountBar.classList.add('hidden');
+          discountBar.classList.remove('discount-open');
+        }
+        const discountBtn = document.getElementById('toggleDiscountBtn');
+        if (discountBtn) discountBtn.setAttribute('aria-expanded', 'false');
+        if (discountBtnText) discountBtnText.textContent = 'Add Discount';
         updatePOSTotalPreview();
         itemInput.focus();
       } catch (err) {

@@ -695,6 +695,30 @@
               </div>
 
               <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <span class="text-xs font-semibold uppercase tracking-wider theme-text-muted font-rounded">Discount</span>
+                  <button type="button" id="toggleDiscountBtn" class="preset-pill !py-1 !px-2.5 text-[11px] font-bold flex items-center gap-1" aria-expanded="false" aria-controls="discountInputContainer">
+                    <svg class="icon-svg-sm" viewBox="0 0 24 24" style="width:12px;height:12px"><line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle></svg>
+                    <span id="toggleDiscountBtnText">Add Discount</span>
+                  </button>
+                </div>
+                <div id="discountInputContainer" class="discount-bar hidden">
+                  <div class="relative">
+                    <input
+                      type="text"
+                      id="posDiscountInput"
+                      inputmode="decimal"
+                      placeholder="e.g. 10% or 50"
+                      autocomplete="off"
+                      class="form-input font-mono text-sm pl-10"
+                    >
+                    <span class="absolute left-3.5 top-3 text-xs font-bold theme-text-dim">%</span>
+                  </div>
+                  <p class="text-[10px] theme-text-dim mt-1">Percentage (10%) or flat amount (50). Leave empty for no discount.</p>
+                </div>
+              </div>
+
+              <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider theme-text-muted mb-1.5 font-rounded">
                   Total Charge
                 </label>
