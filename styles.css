@@ -2607,3 +2607,50 @@ html[data-theme="clay-light"] body.light-theme .dash-card {
   margin-top: 0.5rem;
 }
 .discount-bar.hidden { display: none; }
+
+/* ===== FROSTED GLASS UPGRADE (dark themes) ===== */
+.frosted-glass {
+  background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgba(255,255,255,0.15);
+  border-top: 1px solid rgba(255,255,255,0.25);
+  border-left: 1px solid rgba(255,255,255,0.2);
+  box-shadow: 0 20px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+  transition: all 0.3s ease;
+}
+.frosted-glass:hover {
+  background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.05) 100%);
+  border-color: rgba(255,255,255,0.3);
+  box-shadow: 0 25px 50px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.2);
+}
+
+/* deepen existing glass surfaces in dark themes with edge highlights + hover */
+body:not(.light-theme) .glass,
+body:not(.light-theme) .dash-card,
+body:not(.light-theme) .modal-content {
+  border-top: 1px solid rgba(255,255,255,0.22);
+  border-left: 1px solid rgba(255,255,255,0.16);
+  transition: all 0.3s ease;
+}
+body:not(.light-theme) .glass:hover,
+body:not(.light-theme) .dash-card:hover,
+body:not(.light-theme) .modal-content:hover {
+  border-color: rgba(255,255,255,0.28);
+  box-shadow: 0 25px 50px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.18);
+}
+
+/* colorful ambient backdrop so backdrop-filter blur has depth to refract (dark themes only) */
+body:not(.light-theme) {
+  background-image:
+    radial-gradient(60rem 40rem at 12% -10%, rgba(56,189,248,0.10), transparent 60%),
+    radial-gradient(50rem 36rem at 95% 8%, rgba(139,92,246,0.10), transparent 60%),
+    radial-gradient(46rem 34rem at 50% 110%, rgba(16,185,129,0.07), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* keep inner text legible above the glass layer */
+.glass > *, .dash-card > *, .modal-content > * {
+  position: relative;
+  z-index: 1;
+}
