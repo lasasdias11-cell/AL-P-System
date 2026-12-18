@@ -28,6 +28,113 @@ import {
 } from './firebase-config.js';
 
 const ADMIN_EMAIL = 'lasasdias11@gmail.com';
+
+/**
+ * Firestore collection name constants.
+ * @readonly
+ * @enum {string}
+ */
+const COLLECTIONS = {
+  USERS: 'users',
+  INVENTORY: 'inventory',
+  STATIONERY_TRANSACTIONS: 'stationery_transactions',
+  RELOAD_TRANSACTIONS: 'reload_transactions',
+  EXPENSES: 'expenses',
+  SETTINGS: 'settings',
+  USER_SETTINGS: 'user_settings',
+  DIAGNOSTICS: 'diagnostics'
+};
+
+/**
+ * Inventory item type constants.
+ * @readonly
+ * @enum {string}
+ */
+const ITEM_TYPES = {
+  PRODUCT: 'product',
+  SERVICE: 'service',
+  TIERED: 'tiered',
+  BILL: 'bill'
+};
+
+// Detect low-end devices or reduced-motion preference and apply performance fallback class.
+const isLowPerformance = (typeof navigator !== 'undefined' && navigator.hardwareConcurrency <= 2) ||
+  (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+if (isLowPerformance && typeof document !== 'undefined') {
+  document.documentElement.classList.add('low-performance');
+}
+
+// Register Service Worker for PWA installability and offline static asset caching
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && typeof location !== 'undefined' && location.protocol.startsWith('http')) {
+  window.addEventListener('load', () => {
+    const swUrl = location.pathname.startsWith('/AL-P-System')
+      ? '/AL-P-System/sw.js'
+      : './sw.js';
+    const swScope = location.pathname.startsWith('/AL-P-System')
+      ? '/AL-P-System/'
+      : './';
+    navigator.serviceWorker
+      .register(swUrl, { scope: swScope })
+      .then((reg) => console.log('[SW] Registered:', reg.scope))
+      .catch((err) => console.error('[SW] Registration failed:', err));
+  });
+}
+
+// Offline status banner handling
+function initOfflineBanner() {
+  const banner = document.getElementById('offlineBanner');
+  if (!banner) return;
+  const syncStatus = () => {
+    const isOffline = navigator.onLine === false;
+    banner.classList.toggle('hidden', !isOffline);
+  };
+  syncStatus();
+  window.addEventListener('online', () => {
+    syncStatus();
+    showToast('Connection restored. Syncing changes...', 'success');
+  });
+  window.addEventListener('offline', () => {
+    syncStatus();
+    showToast('You are offline. Changes will sync when connection returns.', 'warning');
+  });
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initOfflineBanner, { once: true });
+  } else {
+    initOfflineBanner();
+  }
+}
+
+const rafPendingCallbacks = new Map();
+
+/**
+ * Coalesce rapid snapshot DOM updates into a single animation frame per key.
+ * @param {string} key - Unique identifier for the render task.
+ * @param {Function} fn - Callback to execute on the next animation frame.
+ */
+function scheduleRafUpdate(key, fn) {
+  if (rafPendingCallbacks.has(key)) return;
+  const id = requestAnimationFrame(() => {
+    rafPendingCallbacks.delete(key);
+    fn();
+  });
+  rafPendingCallbacks.set(key, id);
+}
+
+/**
+ * Centralized Firestore error handler with user-facing toast notification.
+ * @param {Error & { code?: string }} error - The Firestore error object.
+ * @param {string} context - Human-readable operation context.
+ */
+function handleFirestoreError(error, context) {
+  console.error(`[Firestore Error] ${context}:`, error);
+  const message = error?.code === 'permission-denied'
+    ? 'Permission denied. Please check your account permissions.'
+    : `An error occurred (${context}). Please try again.`;
+  showToast(message, 'error');
+}
+
 const DEFAULT_DASHBOARD_ORDER = {
   metrics: [
     'card-dash-stationery',
@@ -626,12 +733,29 @@ export function switchView(viewName) {
   if (viewName !== 'profile') APP_STATE.previousView = viewName;
   APP_STATE.activeView = viewName;
 
+  if (typeof window !== 'undefined' && window.history && window.location.hash !== `#${viewName}`) {
+    try {
+      window.history.pushState({ appBackNavigation: true, page: viewName }, '', `#${viewName}`);
+    } catch (_) {}
+  }
+
   document.querySelectorAll('.app-view').forEach(viewEl => {
     viewEl.classList.add('hidden');
   });
 
   const targetView = document.getElementById(`view${viewName.charAt(0).toUpperCase() + viewName.slice(1)}`);
   if (targetView) {
+    if (!isLowPerformance) {
+      targetView.style.willChange = 'transform, opacity';
+      const clearWillChange = () => {
+        targetView.style.willChange = 'auto';
+        targetView.removeEventListener('animationend', clearWillChange);
+        targetView.removeEventListener('transitionend', clearWillChange);
+      };
+      targetView.addEventListener('animationend', clearWillChange, { once: true });
+      targetView.addEventListener('transitionend', clearWillChange, { once: true });
+      setTimeout(clearWillChange, 400);
+    }
     targetView.classList.remove('hidden');
   }
 
@@ -1675,9 +1799,41 @@ export function applyMasterLogFilters() {
 
   renderMasterLogsTable(displayRows);
 }
+/**
+ * Render the Master Logs table using a DocumentFragment and delegated delete handler.
+ * @param {Array<Object>} rows - Filtered transaction rows to display.
+ */
 function renderMasterLogsTable(rows) {
   const tbody = document.getElementById('masterLogsTableBody');
   if (!tbody) return;
+  tbody._renderedRows = rows;
+
+  if (!tbody.dataset.listenerAttached) {
+    tbody.dataset.listenerAttached = 'true';
+    tbody.addEventListener('click', async (e) => {
+      const deleteBtn = e.target.closest('.delete-tx-btn');
+      if (!deleteBtn) return;
+      e.stopPropagation();
+      const idx = Number(deleteBtn.dataset.rowIndex);
+      const item = tbody._renderedRows?.[idx];
+      if (!item) return;
+      if (!(await showDeleteConfirm(`Delete transaction for "${item.title}" (${formatLKR(item.amount)})?`))) return;
+      try {
+        let restored = false;
+        if (item.type === 'EXPENSE' && item.raw?.id) {
+          await deleteDoc(doc(db, COLLECTIONS.EXPENSES, item.raw.id));
+        } else {
+          restored = await removeTransaction(item.type, item.raw);
+        }
+        showToast(restored
+          ? 'Transaction deleted, stock restored'
+          : 'Transaction deleted', 'success');
+      } catch (err) {
+        handleFirestoreError(err, 'Delete transaction');
+      }
+    });
+  }
+
   tbody.innerHTML = '';
 
   if (rows.length === 0) {
@@ -1691,7 +1847,8 @@ function renderMasterLogsTable(rows) {
     return;
   }
 
-  rows.forEach(item => {
+  const fragment = document.createDocumentFragment();
+  rows.forEach((item, index) => {
     const tr = document.createElement('tr');
     tr.className = 'hover:theme-bg-subtle transition';
 
@@ -1731,34 +1888,15 @@ function renderMasterLogsTable(rows) {
         ${formatSignedLKR(item.profit)}
       </td>
       <td data-label="Action" class="py-2.5 px-3 text-center">
-        <button type="button" class="delete-tx-btn min-h-11 min-w-11 p-1 text-red-400 hover:text-red-300 transition" title="Delete record" aria-label="Delete transaction">
+        <button type="button" data-row-index="${index}" class="delete-tx-btn min-h-11 min-w-11 p-1 text-red-400 hover:text-red-300 transition" title="Delete record" aria-label="Delete transaction">
           <svg class="icon-svg-sm" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
         </button>
       </td>
     `;
 
-    const deleteBtn = tr.querySelector('.delete-tx-btn');
-    if (deleteBtn) {
-      deleteBtn.addEventListener('click', async () => {
-        if (!(await showDeleteConfirm(`Delete transaction for "${item.title}" (${formatLKR(item.amount)})?`))) return;
-        try {
-          let restored = false;
-          if (item.type === 'EXPENSE' && item.raw?.id) {
-            await deleteDoc(doc(db, 'expenses', item.raw.id));
-          } else {
-            restored = await removeTransaction(item.type, item.raw);
-          }
-          showToast(restored
-            ? 'Transaction deleted, stock restored'
-            : 'Transaction deleted', 'success');
-        } catch (err) {
-          showToast(`Delete failed: ${err.message}`, 'error');
-        }
-      });
-    }
-
-    tbody.appendChild(tr);
+    fragment.appendChild(tr);
   });
+  tbody.appendChild(fragment);
 }
 
 function getLogoDataUrl() {
@@ -1989,8 +2127,9 @@ function initStockInventory() {
   const searchInput = document.getElementById('stockSearchInput');
   const sortSelect = document.getElementById('stockSortSelect');
 
-  if (searchInput) {
-    searchInput.addEventListener('input', renderStockTable);
+  if (searchInput && !searchInput.dataset.listenerAttached) {
+    searchInput.dataset.listenerAttached = 'true';
+    searchInput.addEventListener('input', debounce(renderStockTable, 250));
   }
 
   if (sortSelect) {
@@ -2123,8 +2262,8 @@ export function renderStockTable() {
         if (c) c.style.transform = open ? '' : 'rotate(90deg)';
         subRows.forEach(sr => sr.classList.toggle('hidden', open));
       });
-      tbody.appendChild(parentTr);
-      subRows.forEach(sr => tbody.appendChild(sr));
+      stockFragment.appendChild(parentTr);
+      subRows.forEach(sr => stockFragment.appendChild(sr));
       return;
     }
 
@@ -2172,7 +2311,8 @@ export function renderStockTable() {
 
     const posBtn = tr.querySelector('.quick-pos-btn');
     if (posBtn) {
-      posBtn.addEventListener('click', () => {
+      posBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
         switchView('stationery');
         selectCatalogItemForPOS(item);
       });
@@ -2474,8 +2614,11 @@ function initStationeryPOS() {
       } else if (autocompleteList) {
         autocompleteList.classList.add('hidden');
       }
-    }, 150);
-    itemInput.addEventListener('input', posSearchHandler);
+    }, 250);
+    if (!itemInput.dataset.listenerAttached) {
+      itemInput.dataset.listenerAttached = 'true';
+      itemInput.addEventListener('input', posSearchHandler);
+    }
   }
 
   const decBtn = document.getElementById('posQtyDecBtn');
@@ -3393,7 +3536,8 @@ export function renderCatalogTable() {
 
     const editBtn = tr.querySelector('.edit-cat-btn');
     if (editBtn) {
-      editBtn.addEventListener('click', () => {
+      editBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (APP_STATE.currentRole !== 'admin') return;
         document.getElementById('catalogDocId').value = item.id;
         document.getElementById('catalogCode').value = item.code;
@@ -3428,17 +3572,18 @@ export function renderCatalogTable() {
 
     const delBtn = tr.querySelector('.del-cat-btn');
     if (delBtn) {
-      delBtn.addEventListener('click', async () => {
+      delBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
         if (APP_STATE.currentRole !== 'admin') {
           showToast('Only an admin can delete catalog items.', 'error');
           return;
         }
         if (!(await showDeleteConfirm(`Delete "${item.name}" (${item.code}) from master inventory catalog?`))) return;
         try {
-          await deleteDoc(doc(db, 'inventory', item.id));
+          await deleteDoc(doc(db, COLLECTIONS.INVENTORY, item.id));
           showToast(`Deleted ${item.name}`, 'success');
         } catch (err) {
-          showToast(`Delete failed: ${err.message}`, 'error');
+          handleFirestoreError(err, 'Delete catalog item');
         }
       });
     }
@@ -4164,16 +4309,16 @@ let loginLockedUntil = 0;
 function friendlyAuthError(error) {
   const messages = {
     'auth/email-already-in-use': 'An account already uses this email address.',
-    'auth/invalid-email': 'Enter a valid email address.',
+    'auth/invalid-email': 'Invalid email address.',
     'auth/weak-password': 'Choose a stronger password with at least 8 characters.',
-    'auth/invalid-credential': 'The email or password is incorrect.',
-    'auth/wrong-password': 'The email or password is incorrect.',
-    'auth/user-not-found': 'The email or password is incorrect.',
+    'auth/invalid-credential': 'Incorrect email or password.',
+    'auth/wrong-password': 'Incorrect password.',
+    'auth/user-not-found': 'No account found with this email.',
     'auth/user-disabled': 'This account has been disabled. Contact the administrator.',
     'auth/network-request-failed': navigator.onLine === false
       ? 'Network request failed. Check your connection.'
       : 'Network blocked. Please disable adblockers or tracking protection.',
-    'auth/too-many-requests': 'Too many attempts. Wait a little before trying again.'
+    'auth/too-many-requests': 'Too many attempts. Try again later.'
   };
   return messages[error?.code] || error?.message || 'Authentication could not be completed.';
 }
@@ -4400,16 +4545,29 @@ function initAuthentication() {
     logDebug(`Authentication initialization failed: ${error?.message || error}`, 'ERROR');
   }
 
-  if (loginForm) {
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
+  if (loginForm && !loginForm.dataset.listenerAttached) {
+    loginForm.dataset.listenerAttached = 'true';
+    const handleLoginAttempt = async (e) => {
+      if (e) e.preventDefault();
       const email = document.getElementById('loginEmail')?.value.trim();
       const password = document.getElementById('loginPassword')?.value;
       const btnText = document.getElementById('loginBtnText');
       const spinner = document.getElementById('loginBtnSpinner');
-      const submitButton = loginForm.querySelector('button[type="submit"]');
+      const submitButton = document.getElementById('loginSubmitBtn') || loginForm.querySelector('button[type="submit"]');
 
-      if (!email || !password) return;
+      if (!email || !password) {
+        showToast('Please enter both email and password.', 'error');
+        return;
+      }
+      if (navigator.onLine === false) {
+        const msg = 'You are offline. Connect to the internet to sign in.';
+        if (loginAlert) {
+          loginAlert.className = 'mb-4 p-3 rounded-xl text-xs bg-amber-500/15 border border-amber-500/30 text-amber-300 block';
+          loginAlert.textContent = msg;
+        }
+        showToast(msg, 'warning');
+        return;
+      }
       const remainingLock = loginLockedUntil - Date.now();
       if (remainingLock > 0) {
         const seconds = Math.ceil(remainingLock / 1000);
@@ -4451,7 +4609,13 @@ function initAuthentication() {
         if (spinner) spinner.classList.add('hidden');
         if (submitButton) submitButton.disabled = false;
       }
-    });
+    };
+
+    loginForm.addEventListener('submit', handleLoginAttempt);
+    const loginSubmitBtn = document.getElementById('loginSubmitBtn');
+    if (loginSubmitBtn) {
+      loginSubmitBtn.addEventListener('click', handleLoginAttempt);
+    }
   }
 }
 
@@ -4722,10 +4886,12 @@ function initCloudSyncListeners() {
   const user = auth.currentUser;
   if (!user) return;
 
-  watch(collection(db, 'expenses'), snapshot => {
+  watch(collection(db, COLLECTIONS.EXPENSES), snapshot => {
     APP_STATE.expenses = snapshot.docs.map(expenseDoc => ({ id: expenseDoc.id, ...expenseDoc.data() }));
-    applyMasterLogFilters();
-    updateDashboardMetrics();
+    scheduleRafUpdate('expenses', () => {
+      applyMasterLogFilters();
+      updateDashboardMetrics();
+    });
   }, error => logDebug(`Expense sync notice: ${error.message}`, 'WARN'));
 
   const prefKey = dashboardPreferenceKey(user.uid);
@@ -4743,56 +4909,62 @@ function initCloudSyncListeners() {
     }
   }
 
-  watch(collection(db, 'inventory'), (snapshot) => {
+  watch(collection(db, COLLECTIONS.INVENTORY), (snapshot) => {
     const items = [];
     snapshot.forEach(docSnap => {
       const data = docSnap.data();
-      if (isServiceItem(data)) data.itemType = 'service';
+      if (isServiceItem(data)) data.itemType = ITEM_TYPES.SERVICE;
       items.push({ id: docSnap.id, ...data });
     });
     APP_STATE.inventoryCatalog = items;
-    renderStockTable();
-    renderCatalogTable();
-    updateDashboardMetrics();
-    updateBackupStatusDisplay();
+    scheduleRafUpdate('inventory', () => {
+      renderStockTable();
+      renderCatalogTable();
+      updateDashboardMetrics();
+      updateBackupStatusDisplay();
+    });
     logDebug(`Inventory catalog updated: ${items.length} records`);
   }, (err) => {
     logDebug(`Catalog sync notice: ${err.message}`, 'WARN');
   });
 
   const stationeryQuery = APP_STATE.currentRole === 'admin'
-    ? collection(db, 'stationery_transactions')
-    : query(collection(db, 'stationery_transactions'), where('createdBy', '==', user.uid));
+    ? collection(db, COLLECTIONS.STATIONERY_TRANSACTIONS)
+    : query(collection(db, COLLECTIONS.STATIONERY_TRANSACTIONS), where('createdBy', '==', user.uid));
   watch(stationeryQuery, snapshot => {
     const records = [];
     snapshot.forEach(docSnap => records.push({ id: docSnap.id, ...docSnap.data() }));
     APP_STATE.masterStationeryRecords = records;
     APP_STATE.todayStationeryTransactions = records.filter(record => record.date === getTodayDateString());
     APP_STATE.todayStationeryTransactions.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
-    renderRecentStationeryFeed();
-    applyMasterLogFilters();
-    updateDashboardMetrics();
+    scheduleRafUpdate('stationery', () => {
+      renderRecentStationeryFeed();
+      applyMasterLogFilters();
+      updateDashboardMetrics();
+    });
   }, (err) => {
     logDebug(`Stationery sync notice: ${err.message}`, 'WARN');
   });
 
   const reloadQuery = APP_STATE.currentRole === 'admin'
-    ? collection(db, 'reload_transactions')
-    : query(collection(db, 'reload_transactions'), where('createdBy', '==', user.uid));
+    ? collection(db, COLLECTIONS.RELOAD_TRANSACTIONS)
+    : query(collection(db, COLLECTIONS.RELOAD_TRANSACTIONS), where('createdBy', '==', user.uid));
   watch(reloadQuery, snapshot => {
     const records = [];
     snapshot.forEach(docSnap => records.push({ id: docSnap.id, ...docSnap.data() }));
     APP_STATE.masterReloadRecords = records;
     APP_STATE.todayReloadTransactions = records.filter(record => record.date === getTodayDateString());
     APP_STATE.todayReloadTransactions.sort((a, b) => (b.time || '').localeCompare(a.time || ''));
-    renderRecentReloadsFeed();
-    applyMasterLogFilters();
-    updateDashboardMetrics();
+    scheduleRafUpdate('reloads', () => {
+      renderRecentReloadsFeed();
+      applyMasterLogFilters();
+      updateDashboardMetrics();
+    });
   }, (err) => {
     logDebug(`Reloads sync notice: ${err.message}`, 'WARN');
   });
 
-  watch(doc(db, 'settings', 'rates'), (docSnap) => {
+  watch(doc(db, COLLECTIONS.SETTINGS, 'rates'), (docSnap) => {
     if (docSnap.exists()) {
       APP_STATE.commissionRates = { ...APP_STATE.commissionRates, ...docSnap.data() };
       const bA = document.getElementById('rateBadgeAirtel');
@@ -4805,13 +4977,17 @@ function initCloudSyncListeners() {
       if (bH) bH.textContent = `${(APP_STATE.commissionRates.HUTCH || 5.0).toFixed(2)}%`;
       updateReloadCommissionPreview();
     }
+  }, (err) => {
+    logDebug(`Commission rates sync notice: ${err.message}`, 'WARN');
   });
 
-  watch(doc(db, 'settings', 'presets'), (docSnap) => {
+  watch(doc(db, COLLECTIONS.SETTINGS, 'presets'), (docSnap) => {
     if (docSnap.exists() && Array.isArray(docSnap.data()?.list)) {
       APP_STATE.reloadPresets = docSnap.data().list;
       renderPresetPills();
     }
+  }, (err) => {
+    logDebug(`Reload presets sync notice: ${err.message}`, 'WARN');
   });
 
 

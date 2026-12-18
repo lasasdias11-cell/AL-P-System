@@ -1,8 +1,82 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Firebase Auth UID)
+    // Fields:
+    //   - email: string (required, <= 254 chars)
+    //   - role: string (required, 'admin' | 'user')
+    //   - createdAt: timestamp (optional, immutable for non-admins)
+    //   - updatedAt: timestamp (optional)
+    //   - lastLogin: timestamp (optional)
+    //
+    // Collection: inventory
+    // Document ID: {itemId}
+    // Fields:
+    //   - code: string (required, 1..64 chars)
+    //   - name: string (required, 1..200 chars)
+    //   - category: string (required, <= 100 chars)
+    //   - itemType: string (required, 'product' | 'bill' | 'service' | 'tiered')
+    //   - type: string (optional, <= 64 chars)
+    //   - isServiceOrBill: bool (optional)
+    //   - sellingPrice: number (required, >= 0)
+    //   - costPrice: number (required, >= 0)
+    //   - stockQuantity: number (required, >= 0)
+    //   - lowStockThreshold: number (required, >= 0)
+    //   - prices: list (optional, size <= 5) - tier definitions & tier stock
+    //   - createdAt: timestamp (optional)
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: stationery_transactions
+    // Document ID: {transactionId}
+    // Fields: date, time, createdBy, itemCode, itemName, inventoryId,
+    //   category, itemType, type, isServiceOrBill, costPrice, sellingPrice,
+    //   unitProfit, profit, quantity (> 0), totalAmount, priceTier,
+    //   variantLabel, discountApplied, discountAmount, timestamp, updatedAt
+    //
+    // Collection: reload_transactions
+    // Document ID: {reloadId}
+    // Fields: date, time, createdBy, operator ('AIRTEL'|'DIALOG'|'MOBITEL'|'HUTCH'),
+    //   phone, amount (> 0), commissionRate, commissionAmount, profit, cost,
+    //   timestamp, updatedAt
+    //
+    // Collection: expenses
+    // Document ID: {expenseId}
+    // Fields: title, amount (> 0), note, date, time, createdBy, timestamp
+    //
+    // Collection: settings
+    // Document ID: 'rates' | 'presets'
+    //
+    // Collection: user_settings
+    // Document ID: {userId} (Firebase Auth UID)
+    //
+    // Collection: diagnostics
+    // Document ID: {diagId}
+    //
+    // Collection: system_health
+    // Document ID: {healthDoc}
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null && request.auth.uid != null;
+    }
+
     function signedIn() {
-      return request.auth != null;
+      return isAuthenticated();
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
     }
 
     function isOwnerAccount() {
@@ -20,9 +94,13 @@ service cloud.firestore {
       return value is number && value >= 0;
     }
 
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
     function validUserProfile(data) {
       return data.keys().hasOnly(['email', 'role', 'createdAt', 'updatedAt', 'lastLogin']) &&
-        data.email is string &&
+        data.email is string && data.email.size() <= 254 &&
         data.role in ['admin', 'user'] &&
         (!('createdAt' in data) || data.createdAt is timestamp) &&
         (!('updatedAt' in data) || data.updatedAt is timestamp) &&
@@ -35,17 +113,19 @@ service cloud.firestore {
           'sellingPrice', 'costPrice', 'stockQuantity', 'lowStockThreshold',
           'prices', 'createdAt', 'updatedAt'
         ]) &&
-        data.code is string && data.code.size() > 0 &&
-        data.name is string && data.name.size() > 0 &&
-        data.category is string &&
+        data.code is string && data.code.size() > 0 && data.code.size() <= 64 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+        data.category is string && data.category.size() <= 100 &&
         data.itemType in ['product', 'bill', 'service', 'tiered'] &&
-        (!('type' in data) || data.type is string) &&
+        (!('type' in data) || (data.type is string && data.type.size() <= 64)) &&
         (!('isServiceOrBill' in data) || data.isServiceOrBill is bool) &&
         nonNegative(data.sellingPrice) &&
         nonNegative(data.costPrice) &&
         nonNegative(data.stockQuantity) &&
         nonNegative(data.lowStockThreshold) &&
-        (!('prices' in data) || (data.prices is list && data.prices.size() <= 5));
+        (!('prices' in data) || (data.prices is list && data.prices.size() <= 5)) &&
+        (!('createdAt' in data) || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
     function validStationeryTransaction(data) {
@@ -56,12 +136,12 @@ service cloud.firestore {
           'priceTier', 'variantLabel', 'discountApplied', 'discountAmount',
           'timestamp', 'updatedAt'
         ]) &&
-        data.createdBy is string &&
-        data.itemCode is string &&
-        data.itemName is string &&
-        data.category is string &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.itemCode is string && data.itemCode.size() <= 64 &&
+        data.itemName is string && data.itemName.size() <= 200 &&
+        data.category is string && data.category.size() <= 100 &&
         data.itemType in ['product', 'bill', 'service', 'tiered'] &&
-        (!('type' in data) || data.type is string) &&
+        (!('type' in data) || (data.type is string && data.type.size() <= 64)) &&
         (!('isServiceOrBill' in data) || data.isServiceOrBill is bool) &&
         nonNegative(data.costPrice) &&
         nonNegative(data.sellingPrice) &&
@@ -69,13 +149,13 @@ service cloud.firestore {
         data.profit is number &&
         data.quantity is number && data.quantity > 0 &&
         nonNegative(data.totalAmount) &&
-        data.date is string &&
-        (!('priceTier' in data) || data.priceTier is string) &&
-        (!('discountApplied' in data) || data.discountApplied is string) &&
+        data.date is string && data.date.size() <= 32 &&
+        (!('priceTier' in data) || (data.priceTier is string && data.priceTier.size() <= 100)) &&
+        (!('discountApplied' in data) || (data.discountApplied is string && data.discountApplied.size() <= 100)) &&
         (!('discountAmount' in data) || nonNegative(data.discountAmount)) &&
-        (!('variantLabel' in data) || data.variantLabel is string) &&
-        (!('time' in data) || data.time is string) &&
-        (!('inventoryId' in data) || data.inventoryId is string) &&
+        (!('variantLabel' in data) || (data.variantLabel is string && data.variantLabel.size() <= 100)) &&
+        (!('time' in data) || (data.time is string && data.time.size() <= 32)) &&
+        (!('inventoryId' in data) || (data.inventoryId is string && data.inventoryId.size() <= 128)) &&
         (!('timestamp' in data) || data.timestamp is timestamp) &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
@@ -86,45 +166,57 @@ service cloud.firestore {
           'commissionRate', 'commissionAmount', 'profit', 'cost',
           'timestamp', 'updatedAt'
         ]) &&
-        data.createdBy is string &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
         data.operator in ['AIRTEL', 'DIALOG', 'MOBITEL', 'HUTCH'] &&
-        data.phone is string &&
+        data.phone is string && data.phone.size() <= 32 &&
         nonNegative(data.amount) && data.amount > 0 &&
         nonNegative(data.commissionRate) &&
         nonNegative(data.commissionAmount) &&
         (!('profit' in data) || nonNegative(data.profit)) &&
         (!('cost' in data) || nonNegative(data.cost)) &&
-        data.date is string &&
-        (!('time' in data) || data.time is string) &&
+        data.date is string && data.date.size() <= 32 &&
+        (!('time' in data) || (data.time is string && data.time.size() <= 32)) &&
         (!('timestamp' in data) || data.timestamp is timestamp) &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
+
+    function validExpense(data) {
+      return data.keys().hasOnly([
+          'title', 'amount', 'note', 'date', 'time', 'createdBy', 'timestamp'
+        ]) &&
+        data.createdBy is string && data.createdBy.size() > 0 && data.createdBy.size() <= 128 &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+        nonNegative(data.amount) && data.amount > 0 &&
+        data.date is string && data.date.size() > 0 && data.date.size() <= 32 &&
+        (!('time' in data) || (data.time is string && data.time.size() <= 32)) &&
+        (!('timestamp' in data) || data.timestamp is timestamp);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
 
     match /expenses/{expenseId} {
       allow read: if signedIn();
       allow create: if signedIn() &&
         request.resource.data.createdBy == request.auth.uid &&
-        request.resource.data.title is string &&
-        request.resource.data.title.size() > 0 &&
-        nonNegative(request.resource.data.amount) &&
-        request.resource.data.amount > 0 &&
-        request.resource.data.date is string;
+        validExpense(request.resource.data);
       allow delete: if signedIn() &&
         (isAdmin() || resource.data.createdBy == request.auth.uid);
       allow update: if false;
     }
 
     match /users/{userId} {
-      allow read: if (request.auth != null && request.auth.uid == userId) || isAdmin();
+      allow read: if isOwner(userId) || isAdmin();
       allow create: if (isAdmin() &&
           validUserProfile(request.resource.data)) ||
-        (request.auth != null &&
-          request.auth.uid == userId &&
+        (isOwner(userId) &&
           validUserProfile(request.resource.data) &&
           request.resource.data.email == request.auth.token.email &&
           request.resource.data.role == (isOwnerAccount() ? 'admin' : 'user'));
-      allow update: if isAdmin() && validUserProfile(request.resource.data) ||
-        (request.auth != null && request.auth.uid == userId &&
+      allow update: if (isAdmin() && validUserProfile(request.resource.data)) ||
+        (isOwner(userId) &&
           validUserProfile(request.resource.data) &&
           (('role' in resource.data &&
             request.resource.data.role == resource.data.role) ||
@@ -138,11 +230,13 @@ service cloud.firestore {
     match /inventory/{itemId} {
       allow read: if signedIn();
       allow create: if isAdmin() && validInventory(request.resource.data);
-      allow update: if isAdmin() && validInventory(request.resource.data) ||
+      allow update: if (isAdmin() && validInventory(request.resource.data)) ||
         (signedIn() &&
           request.resource.data.diff(resource.data).affectedKeys()
-            .hasOnly(['stockQuantity', 'updatedAt']) &&
+            .hasOnly(['stockQuantity', 'prices', 'updatedAt']) &&
           nonNegative(request.resource.data.stockQuantity) &&
+          (!('prices' in request.resource.data) ||
+            (request.resource.data.prices is list && request.resource.data.prices.size() <= 5)) &&
           (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp));
       allow delete: if isAdmin();
     }
@@ -181,14 +275,14 @@ service cloud.firestore {
           nonNegative(request.resource.data.HUTCH)) ||
          (settingDoc == 'presets' &&
           request.resource.data.keys().hasOnly(['list']) &&
-          request.resource.data.list is list));
+          request.resource.data.list is list &&
+          request.resource.data.list.size() <= 50));
       allow delete: if isAdmin();
     }
 
     match /user_settings/{userId} {
-      allow read: if signedIn() && (request.auth.uid == userId || isAdmin());
-      allow create, update: if signedIn() &&
-        request.auth.uid == userId &&
+      allow read: if isOwner(userId) || isAdmin();
+      allow create, update: if isOwner(userId) &&
         request.resource.data.keys().hasOnly([
           'activeTheme', 'gradientBlurEnabled', 'dashboardOrder',
           'hiddenDashboardCards', 'inventorySort', 'catalogSort',
@@ -205,26 +299,33 @@ service cloud.firestore {
           (request.resource.data.dashboardOrder is map &&
            request.resource.data.dashboardOrder.keys().hasOnly(['metrics', 'actions']) &&
            request.resource.data.dashboardOrder.metrics is list &&
-           request.resource.data.dashboardOrder.actions is list)) &&
+           request.resource.data.dashboardOrder.metrics.size() <= 20 &&
+           request.resource.data.dashboardOrder.actions is list &&
+           request.resource.data.dashboardOrder.actions.size() <= 20)) &&
         (!('hiddenDashboardCards' in request.resource.data) ||
-          request.resource.data.hiddenDashboardCards is list) &&
+          (request.resource.data.hiddenDashboardCards is list &&
+           request.resource.data.hiddenDashboardCards.size() <= 20)) &&
         (!('inventorySort' in request.resource.data) ||
-          request.resource.data.inventorySort is string) &&
+          (request.resource.data.inventorySort is string && request.resource.data.inventorySort.size() <= 64)) &&
         (!('catalogSort' in request.resource.data) ||
-          request.resource.data.catalogSort is string) &&
+          (request.resource.data.catalogSort is string && request.resource.data.catalogSort.size() <= 64)) &&
         (!('stockSortOrder' in request.resource.data) ||
-          request.resource.data.stockSortOrder is string) &&
+          (request.resource.data.stockSortOrder is string && request.resource.data.stockSortOrder.size() <= 64)) &&
         (!('catalogSortOrder' in request.resource.data) ||
-          request.resource.data.catalogSortOrder is string) &&
+          (request.resource.data.catalogSortOrder is string && request.resource.data.catalogSortOrder.size() <= 64)) &&
         (!('updatedAt' in request.resource.data) || request.resource.data.updatedAt is timestamp);
-      allow delete: if signedIn() && request.auth.uid == userId;
+      allow delete: if isOwner(userId);
     }
 
     match /diagnostics/{diagId} {
       allow read: if signedIn();
       allow create: if signedIn() &&
+        request.resource.data.keys().hasOnly(['test', 'timestamp']) &&
         request.resource.data.test is string &&
+        request.resource.data.test.size() > 0 &&
+        request.resource.data.test.size() <= 200 &&
         request.resource.data.timestamp is timestamp;
+      allow update, delete: if isAdmin();
     }
 
     match /system_health/{healthDoc} {
