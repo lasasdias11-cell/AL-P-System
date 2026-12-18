@@ -1,0 +1,10 @@
+with open('app.js', 'r', encoding='utf-8') as f:
+    text = f.read()
+
+import re
+matches = [i for i, l in enumerate(text.splitlines()) if 'stationery_transactions' in l]
+print("Lines with stationery_transactions:", matches)
+lines = text.splitlines()
+for idx in matches:
+    print(f"\n--- Around line {idx+1} ---")
+    print("\n".join(lines[max(0, idx-5):min(len(lines), idx+45)]))

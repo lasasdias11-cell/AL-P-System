@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>JS Syntax Test</title>
+</head>
+<body>
+  <div id="test-results">INITIALIZING</div>
+  <script>
+    window.addEventListener('error', function(e) {
+      document.getElementById('test-results').textContent = 'ERROR: ' + e.message + ' at ' + e.filename + ':' + e.lineno;
+    });
+  </script>
+  <script type="module">
+    try {
+      import('./app.js')
+        .then(mod => {
+          document.getElementById('test-results').textContent = 'SUCCESS: Module loaded cleanly without syntax errors! Export count: ' + Object.keys(mod).length;
+        })
+        .catch(err => {
+          document.getElementById('test-results').textContent = 'MODULE_CATCH_ERROR: ' + err.message + ' (Stack: ' + err.stack + ')';
+        });
+    } catch(e) {
+      document.getElementById('test-results').textContent = 'SYNC_ERROR: ' + e.message;
+    }
+  </script>
+</body>
+</html>
