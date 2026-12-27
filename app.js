@@ -571,15 +571,28 @@ function initWebBackNavigation() {
   });
 }
 
+const THEME_ORDER = ['modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber', 'clay-light', 'clay-dark'];
+const THEME_LABELS = {
+  'modern-slate': 'Modern Slate',
+  'emerald-store': 'Emerald Store',
+  'sapphire-blue': 'Sapphire Blue',
+  'warm-amber': 'Warm Amber',
+  'clay-light': 'Clay Light',
+  'clay-dark': 'Clay Dark'
+};
+
 export function applyTheme(themeName) {
-  const allowed = ['modern-slate', 'emerald-store', 'sapphire-blue', 'warm-amber', 'clay-light', 'clay-dark'];
-  if (!allowed.includes(themeName)) themeName = 'modern-slate';
+  if (!THEME_ORDER.includes(themeName)) {
+    console.warn(`[theme] Unknown theme "${themeName}", defaulting to modern-slate.`);
+    themeName = 'modern-slate';
+  }
 
   APP_STATE.activeTheme = themeName;
   document.documentElement.setAttribute('data-theme', themeName);
   localStorage.setItem('al_theme_preference', themeName);
 
   const isLightTheme = ['emerald-store', 'clay-light'].includes(themeName);
+  document.documentElement.style.colorScheme = isLightTheme ? 'light' : 'dark';
   document.body.classList.toggle('light-theme', isLightTheme);
   const logoFile = isLightTheme ? 'logo-b.png' : 'logo.png';
   const logoSrc = `./images/${logoFile}`;
@@ -620,6 +633,11 @@ export function applyTheme(themeName) {
     }
   }
 
+  const quickToggle = document.getElementById('themeQuickToggleBtn');
+  if (quickToggle) {
+    quickToggle.title = `Theme: ${THEME_LABELS[themeName] || themeName} (click to cycle)`;
+  }
+
   document.querySelectorAll('.theme-choice-card').forEach(card => {
     if (card.getAttribute('data-theme-choice') === themeName) {
       card.classList.add('border-sky-500', 'ring-2', 'ring-sky-500/30');
@@ -638,10 +656,11 @@ function initThemeSystem() {
   const quickToggle = document.getElementById('themeQuickToggleBtn');
   if (quickToggle) {
     quickToggle.addEventListener('click', () => {
-      const nextTheme = APP_STATE.activeTheme === 'emerald-store' ? 'modern-slate' : 'emerald-store';
+      const currentIdx = THEME_ORDER.indexOf(APP_STATE.activeTheme);
+      const nextTheme = THEME_ORDER[(currentIdx + 1) % THEME_ORDER.length];
       applyTheme(nextTheme);
       saveUserPreferences({ activeTheme: nextTheme });
-      showToast(`Switched to ${nextTheme === 'emerald-store' ? 'Light Mode' : 'Dark Mode'}`, 'info');
+      showToast(`Theme: ${THEME_LABELS[nextTheme] || nextTheme}`, 'info');
     });
   }
 
@@ -650,7 +669,7 @@ function initThemeSystem() {
       const chosen = btn.getAttribute('data-theme-choice');
       applyTheme(chosen);
       saveUserPreferences({ activeTheme: chosen });
-      showToast(`Theme applied: ${chosen}`, 'success');
+      showToast(`Theme applied: ${THEME_LABELS[chosen] || chosen}`, 'success');
     });
   });
 
@@ -2276,7 +2295,7 @@ export function renderStockTable() {
     let typeCol = isService
       ? `<span class="badge-service-bill px-2 py-0.5 rounded text-[10px] font-bold">Service / Bill</span>`
       : isTieredLegacy
-        ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">Tiered (Legacy)</span>`
+        ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20" title="Variable multi-tier pricing item">Multi-Tier</span>`
         : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-500/10 text-sky-400 border border-sky-500/20">Physical</span>`;
 
     let stockCol = '';
